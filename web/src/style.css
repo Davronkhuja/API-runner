@@ -276,6 +276,10 @@ mark{background:var(--mark);color:var(--mark-text);border-radius:2px}mark.cur{ba
 .cl-warn{color:var(--m-post)}.cl-error,.cl-script-error{color:var(--err);background:var(--err-bg)}.cl-request{color:var(--accent-text)}.cl-response{color:var(--muted)}.cl-info{color:var(--m-put)}
 .cl pre{font-size:var(--fs-sm);margin:2px 0}
 .inherit-box{margin:10px 0;padding:10px 12px;border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--subtle)}
+.auth-hint{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0;padding:8px 12px;border:1px solid var(--env-prod);border-radius:var(--radius-lg);background:var(--env-prod-bg);color:var(--text);font-size:var(--fs-sm)}
+.auth-hint>span{flex:1;min-width:240px}
+.auth-paste{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0 0}
+.auth-paste input{flex:1;min-width:260px;font-family:var(--font-mono)}
 .lock{display:inline-flex;color:var(--muted);flex-shrink:0}
 .sec-card{padding:12px 14px;border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--panel)}
 .sec-card .v{font-size:var(--fs-2xl);font-weight:700;margin-top:2px}

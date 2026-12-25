@@ -2,6 +2,16 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/). Versiyalash: SemVer (bosqich tugashi = MINOR, bosqich ichidagi funksiya/tuzatish = PATCH). Yagona manba: `apirunner/__init__.py`.
 
+## [3.0.3] — 2026-12-25 — Fix: qo'lda yozilgan Authorization header va Basic Auth
+### Fixed
+- **Authorization ikki marta yuborilardi:** Headers'da `authorization` (kichik harf bilan) va Auth tabi birga bo'lsa, so'rovga ikkala sarlavha ketardi. Endi header nomlari katta-kichik harf farqsiz solishtiriladi va **qo'lda yozilgan header ustun** (Postman kabi): Auth bu holda yuborilmaydi.
+### Added
+- **«Auth'ga ko'chirish»:** Headers'da yoqilgan `Authorization: Basic <base64>` yoki `Bearer <token>` bo'lsa, Auth va Headers tablarida ogohlantirish chiqadi; bir bosishda token decode qilinadi (Basic → login/parol, Bearer → token, `{{o'zgaruvchi}}` saqlanadi), Auth tabiga yoziladi va header qatori olib tashlanadi.
+- **Konflikt ogohlantirishi:** Auth (o'zi yoki papkadan meros) bilan birga qo'lda Authorization header bo'lsa — «header yuboriladi, bu Auth e'tiborsiz qoldiriladi». Tanilmagan sxemalar (Digest va h.k.) uchun «Headers'ga o'tish».
+- **Basic Auth → «Tayyor tokenni joylashtirish»:** `Basic xxx` yoki faqat base64 joylashtirilsa login va parolga ajratiladi; noto'g'ri token uchun aniq xabar.
+- **Import:** cURL, Postman, HAR va Insomnia'dagi qo'lda yozilgan `Authorization` (Basic/Bearer) so'rovning Auth'iga ko'chadi (so'rovda o'z auth'i bo'lmasa; o'chirilgan qator, `{{o'zgaruvchi}}`li Basic va tanilmagan sxemalar tegilmaydi); oldindan ko'rishda nechta so'rov ko'chgani ko'rsatiladi.
+- Testlar: `lib/authheader.test.ts`, `tests/test_auth_header.py`, `tests/e2e/test_auth_header_ui.py`.
+
 ## [3.0.2] — 2026-11-12 — Fix: ortiqcha ogohlantirishlar kamaytirildi
 ### Changed
 - **Yagona so'rovdagi tasdiq — sukut O'CHIQ** (Postman'da yo'q; xavfli joy Runner/Batch — u yerda RunGuard o'zgarmadi). Sozlamalar → Xavfsizlik → «DELETE tasdig'i» yoqilsa ham: faqat **DELETE** (POST/PUT/PATCH kundalik ish), faqat **Prod muhit** yoki foydalanuvchi «prod» deb belgilagan host. Dialogda **«Bu host uchun boshqa so'ramaslik»** (saqlanadi) va **«Bu sessiyada boshqa so'ramaslik»** belgilari; tanlov Sozlamalar → Xavfsizlik'da ko'rinadi va qaytarib olinadi. Muhitdagi «POST/PUT/PATCH/DELETE tasdig'i» belgisi olib tashlandi.

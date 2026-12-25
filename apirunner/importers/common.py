@@ -153,3 +153,58 @@ def query_from_url(url):
 
 def enc(s):
     return quote(s, safe="{}$-_.~")
+
+
+_BEARER = re.compile(r"^\s*bearer\s+(.+?)\s*$", re.I)
+_BASIC = re.compile(r"^\s*basic\s+([A-Za-z0-9+/_=-]+)\s*$", re.I)
+
+
+def _auth_from_header(value):
+    """'Bearer x' / 'Basic base64(login:parol)' -> Postman auth obyekti, aks holda None."""
+    import base64
+    v = value or ""
+    m = _BEARER.match(v)
+    if m:
+        return {"type": "bearer", "bearer": [{"key": "token", "value": m.group(1), "type": "string"}]}
+    m = _BASIC.match(v)
+    if m:
+        raw = m.group(1).replace("-", "+").replace("_", "/")
+        try:
+            txt = base64.b64decode(raw + "=" * (-len(raw) % 4), validate=True).decode("utf-8")
+        except (ValueError, UnicodeDecodeError):
+            return None
+        if ":" not in txt:
+            return None
+        u, _, p = txt.partition(":")
+        return {"type": "basic", "basic": [{"key": "username", "value": u, "type": "string"}, {"key": "password", "value": p, "type": "string"}]}
+    return None
+
+
+def lift_auth_headers(col):
+    """Importda qo'lda yozilgan `Authorization` header'ini (Basic/Bearer) so'rovning Auth'iga ko'chiradi.
+    Faqat so'rovda o'z auth'i bo'lmasa; o'chirilgan qator va tanilmagan sxemalar tegilmaydi. -> ko'chirilganlar soni."""
+    n = 0
+
+    def walk(items):
+        nonlocal n
+        for it in items or []:
+            if "item" in it:
+                walk(it.get("item"))
+                continue
+            req = it.get("request")
+            if not isinstance(req, dict) or req.get("auth"):
+                continue
+            hdrs = req.get("header") or []
+            if not isinstance(hdrs, list):
+                continue
+            for i, h in enumerate(hdrs):
+                if isinstance(h, dict) and not h.get("disabled") and str(h.get("key", "")).strip().lower() == "authorization":
+                    a = _auth_from_header(str(h.get("value", "")))
+                    if a:
+                        req["auth"] = a
+                        del hdrs[i]
+                        n += 1
+                    break
+
+    walk(col.get("item"))
+    return n

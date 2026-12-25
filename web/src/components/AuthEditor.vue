@@ -5,12 +5,25 @@ import { clearToken, getNewToken, isCodeFlow, isExpired, tokenFor } from '../lib
 import { flatVars, type AuthSource } from '../lib/scope'
 import { authName, openNodeTab } from '../lib/nodes'
 import { showToast } from '../lib/ui'
+import { decodeBasic } from '../lib/authheader'
 
 const props = defineProps<{ auth: AuthDraft; allowInherit?: boolean; inheritNote?: string; scopeRef?: string | null; source?: AuthSource | null }>()
 const emit = defineEmits<{ change: [] }>()
 const showPass = ref(false)
 const touch = () => emit('change')
 const preview = computed(() => (props.auth.user || props.auth.pass ? '••••' : ''))
+// Tayyor "Basic xxx" tokenini joylashtirish → login/parol
+const pasteOpen = ref(false), pasteVal = ref(''), pasteErr = ref('')
+function applyPaste() {
+  const v = pasteVal.value.trim()
+  if (!v) return
+  const b = decodeBasic(v)
+  if (!b) { pasteErr.value = "Token tanilmadi: \"Basic <base64>\" yoki faqat base64 kutiladi, ichida login:parol bo'lishi kerak"; return }
+  props.auth.user = b.user; props.auth.pass = b.pass
+  pasteVal.value = ''; pasteErr.value = ''; pasteOpen.value = false
+  touch(); showToast("Token login va parolga ajratildi", 'success')
+}
+const onPaste = () => setTimeout(applyPaste, 0)
 function onType() {
   const d = defaultCfg(props.auth.type)
   props.auth.cfg = { ...d, ...props.auth.cfg, ...(d.algorithm ? { algorithm: d.algorithm } : {}) }       // `algorithm` turlar orasida ma'nosi har xil (JWT HS256 / Hawk sha256)
@@ -84,7 +97,16 @@ const copyTok = () => { navigator.clipboard?.writeText(tok.value?.access_token ?
       <p v-else class="muted" style="margin:0" data-testid="auth-inherit-note">{{ inheritNote || "Meros: ota papka va collection'da auth yo'q — Auth yuborilmaydi." }}</p>
     </div>
     <p v-if="auth.type === 'bearer'"><input v-var-complete v-model="auth.token" placeholder="Token" style="width:100%" data-testid="auth-token" @input="touch"></p>
-    <p v-if="auth.type === 'basic'"><input v-var-complete v-model="auth.user" placeholder="Username" @input="touch"> <input v-var-complete v-model="auth.pass" :type="showPass ? 'text' : 'password'" placeholder="Password" data-testid="auth-pass" @input="touch"> <button class="ghost" data-testid="auth-eye" @click="showPass = !showPass">👁</button> <span class="muted" data-testid="auth-preview">Authorization: Basic {{ preview }}</span></p>
+    <template v-if="auth.type === 'basic'">
+      <p><input v-var-complete v-model="auth.user" placeholder="Username" aria-label="Username" data-testid="auth-user" @input="touch"> <input v-var-complete v-model="auth.pass" :type="showPass ? 'text' : 'password'" placeholder="Password" aria-label="Password" data-testid="auth-pass" @input="touch"> <button class="ghost" data-testid="auth-eye" :aria-label="showPass ? 'Parolni yashirish' : 'Parolni ko\'rsatish'" @click="showPass = !showPass">👁</button> <span class="muted" data-testid="auth-preview">Authorization: Basic {{ preview }}</span></p>
+      <button v-if="!pasteOpen" class="ghost sm" data-testid="auth-paste-open" @click="pasteOpen = true">Tayyor tokenni joylashtirish (Basic …)</button>
+      <div v-else class="auth-paste" data-testid="auth-paste">
+        <input v-model="pasteVal" type="password" placeholder="Basic c3lz… yoki faqat base64" aria-label="Basic token" data-testid="auth-paste-input" autofocus @keydown.enter.prevent="applyPaste" @paste="onPaste">
+        <button class="sm primary" data-testid="auth-paste-apply" @click="applyPaste">Ajratish</button>
+        <button class="sm ghost" @click="pasteOpen = false; pasteErr = ''; pasteVal = ''">Bekor</button>
+        <p v-if="pasteErr" class="err" style="width:100%;margin:0" data-testid="auth-paste-err">{{ pasteErr }}</p>
+      </div>
+    </template>
     <p v-if="auth.type === 'custom'"><input v-var-complete v-model="auth.custom" placeholder="Authorization qiymati" style="width:100%" data-testid="auth-custom" @input="touch"></p>
 
     <table v-if="fields.length" class="kv auth-fields" data-testid="auth-fields"><tbody>

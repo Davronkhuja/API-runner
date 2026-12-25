@@ -273,9 +273,11 @@ def test_har_import():
 def test_curl_multiple_commands_with_bash_quoting():
     p = parse_source(text("curl", "multi.sh"))
     col = one(p)
-    assert p["kind"] == "curl" and len(col["item"]) == 5 and not p["warnings"]
+    # v3.0.3: qo'lda yozilgan Authorization (Bearer) Auth tabiga ko'chadi va bu haqda bitta xabar beriladi
+    assert p["kind"] == "curl" and len(col["item"]) == 5 and len(p["warnings"]) == 1 and "Authorization" in p["warnings"][0]
     a, b, c, d, e = [i["request"] for i in col["item"]]
-    assert a["method"] == "GET" and a["url"]["query"] == [{"key": "active", "value": "true"}] and {"key": "authorization", "value": "Bearer eyJhbGciOi"} in a["header"]
+    assert a["method"] == "GET" and a["url"]["query"] == [{"key": "active", "value": "true"}]
+    assert a["auth"] == {"type": "bearer", "bearer": [{"key": "token", "value": "eyJhbGciOi", "type": "string"}]} and not any(h["key"].lower() == "authorization" for h in a["header"])
     assert b["method"] == "POST" and b["body"]["options"]["raw"]["language"] == "json" and json.loads(b["body"]["raw"]) == {"name": "Ali", "tags": ["a", "b"]}
     assert c["method"] == "PUT" and c["auth"]["basic"][0]["value"] == "admin" and c["body"]["mode"] == "urlencoded"
     assert c["body"]["urlencoded"] == [{"key": "a", "value": "1"}, {"key": "note", "value": "hello world&x"}]

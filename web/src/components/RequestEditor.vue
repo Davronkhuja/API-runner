@@ -30,6 +30,8 @@ import Icon from './Icon.vue'
 import UrlEditor from './UrlEditor.vue'
 import Dialog from './Dialog.vue'
 import AuthEditor from './AuthEditor.vue'
+import { authHeaderRow, parseAuthValue, schemeOf } from '../lib/authheader'
+import { emptyAuth } from '../lib/auth'
 import { applyCurlToDraft, parseCurl } from '../lib/curl'
 import { generate, LANGS, snipReqFromDraft, type Lang } from '../lib/snippets'
 import { esc, highlightCurl } from '../lib/highlight'
@@ -100,6 +102,22 @@ const curlText = computed(() => {
 const curlHtml = computed(() => (lang.value === 'curl' ? highlightCurl(curlText.value) : esc(curlText.value)))
 const snipLang = computed<'curl' | 'raw' | 'javascript'>(() => (lang.value === 'curl' ? 'curl' : ['fetch', 'axios', 'node'].includes(lang.value) ? 'javascript' : 'raw'))
 const authSrc = computed(() => authSource(props.tab.ref))
+// Qo'lda yozilgan Authorization header'i: Auth'ga ko'chirish taklifi va konflikt ogohlantirishi
+const authRow = computed(() => authHeaderRow(d.value.headers))
+const authRowParsed = computed(() => (authRow.value ? parseAuthValue(authRow.value.value) : null))
+const authRowScheme = computed(() => (authRow.value ? schemeOf(authRow.value.value) || 'Authorization' : ''))
+const authConflict = computed(() => !!authRow.value && effectiveAuth(d.value.auth, props.tab.ref).type !== 'none')
+function moveAuthHeader() {
+  const row = authRow.value, p = authRowParsed.value
+  if (!row || !p) return
+  d.value.auth = p.type === 'basic' ? { ...emptyAuth('basic'), user: p.user, pass: p.pass } : { ...emptyAuth('bearer'), token: p.token }
+  const i = d.value.headers.indexOf(row)
+  if (i >= 0) d.value.headers.splice(i, 1)
+  if (!d.value.headers.some(h => !h.key && !h.value)) d.value.headers.push(emptyKV())
+  touch()
+  section.value = 'auth'
+  showToast(`Authorization header Auth → ${p.type === 'basic' ? 'Basic Auth' : 'Bearer Token'} ga ko'chirildi`, 'success')
+}
 // {{o'zgaruvchi}} chiplari: scope va qiymat hoverda, aniqlanmagani qizil
 const urlNames = computed(() => new Set([...d.value.url.matchAll(/\{\{\s*([^}]+?)\s*\}\}/g)].map(m => m[1])))
 const extraVars = computed(() => usedVars.value.filter(v => !urlNames.value.has(v.name)))
@@ -293,8 +311,22 @@ watch(() => props.tab.id, async () => { await nextTick(); if (reqEl.value) reqEl
           <table class="kv"><tbody><tr v-for="pv in d.pathVars" :key="pv.key"><td style="width:160px"><code>:{{ pv.key }}</code></td><td><input v-model="pv.value" placeholder="Qiymat" data-testid="path-var-val" @input="touch"></td></tr></tbody></table>
         </div>
       </template>
-      <KvTable v-else-if="section === 'headers'" :rows="d.headers" testid="headers-table" @change="touch" />
-      <AuthEditor v-else-if="section === 'auth'" :auth="d.auth" allow-inherit :source="authSrc" :scope-ref="tab.ref" @change="touch" />
+      <div v-else-if="section === 'headers'">
+        <KvTable :rows="d.headers" testid="headers-table" @change="touch" />
+        <div v-if="authRow" class="auth-hint" data-testid="headers-auth-hint">
+          <span>Authorization header Auth tabini bosadi<template v-if="authRowParsed"> — uni Auth → {{ authRowParsed.type === 'basic' ? 'Basic Auth' : 'Bearer Token' }} ga ko'chirish qulayroq (papkadan meros, o'zgaruvchilar)</template>.</span>
+          <button v-if="authRowParsed" class="sm" data-testid="headers-auth-move" @click="moveAuthHeader">Auth'ga ko'chirish</button>
+        </div>
+      </div>
+      <div v-else-if="section === 'auth'">
+        <div v-if="authRow" class="auth-hint" data-testid="auth-header-hint">
+          <span v-if="authRowParsed">Headers'da <b>{{ authRowScheme }}</b> token bor<template v-if="authConflict"> va u shu Auth o'rniga yuboriladi</template>.</span>
+          <span v-else>Headers'dagi <b>Authorization</b> ({{ authRowScheme }}) yuboriladi<template v-if="authConflict">, bu Auth e'tiborsiz qoldiriladi</template>.</span>
+          <button v-if="authRowParsed" class="sm primary" data-testid="auth-header-move" @click="moveAuthHeader">Auth'ga ko'chirish</button>
+          <button v-else class="sm" data-testid="auth-header-goto" @click="section = 'headers'">Headers'ga o'tish</button>
+        </div>
+        <AuthEditor :auth="d.auth" allow-inherit :source="authSrc" :scope-ref="tab.ref" @change="touch" />
+      </div>
       <ScriptsPanel v-else-if="section === 'scripts'" :scripts="d.scripts" scope="request" :errors="scriptIssues" :goto="tab.state?.scriptGoto" @change="touch" />
       <div v-else-if="section === 'settings'" data-testid="req-settings">
         <p class="muted">Faqat shu so'rov uchun qayta belgilash; "Sukut" — global sozlama (⚙ Sozlamalar).</p>
