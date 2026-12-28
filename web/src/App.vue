@@ -31,6 +31,7 @@ import SetVarPopover from './components/SetVarPopover.vue'
 import Dialog from './components/Dialog.vue'
 import ImportDialog from './components/ImportDialog.vue'
 import CollectionTab from './components/CollectionTab.vue'
+import { loadSecrets, retrySecrets, secretsStatus } from './lib/secrets'
 import SettingsTab from './components/SettingsTab.vue'
 import CookiesTab from './components/CookiesTab.vue'
 import { post as apiPost } from './api/client'
@@ -55,6 +56,11 @@ const busyTitle = computed(() => {
   return parts.length ? `● ${parts[0]}${parts.length > 1 ? ` (+${parts.length - 1})` : ''} — API Runner` : 'API Runner'
 })
 watch(busyTitle, t => { document.title = t }, { immediate: true })
+const secretsHidden = ref(false)
+async function unlockSecrets() {
+  try { const ok = await retrySecrets(); if (ok) { await Promise.all([ws.load(), tree.load()]); showToast('Maxfiy qiymatlar ochildi', 'success') } else showToast("Keychain ochilmadi", 'error') }
+  catch (e: any) { showToast(e.message, 'error') }
+}
 const ready = ref(false)
 const saveAs = ref<{ tab: Tab; name: string; target: string; resolve: (ok: boolean) => void } | null>(null)
 const dropping = ref(false)
@@ -146,6 +152,7 @@ onMounted(async () => {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushTreeOnUnload() })
   await Promise.all([tree.load(), ws.load(), hist.load()])
   maybeOnboard()
+  loadSecrets()
   get('/api/instance').then((i: any) => { if (i.conflict) instanceConflict.value = i.holder ?? {} }).catch(() => {})
   const st = await get('/api/ui-state').catch(() => ({}))
   if (st.expanded) tree.expandedOverride = st.expanded
@@ -207,6 +214,11 @@ function openRunnerWithData(name: string, text: string) {
       <b>Bu workspace boshqa API Runner nusxasida ham ochiq</b> (pid {{ instanceConflict.pid ?? '?' }}{{ instanceConflict.version ? ', v' + instanceConflict.version : '' }}{{ instanceConflict.mode ? ', ' + instanceConflict.mode : '' }}).
       Ikkala nusxa bir vaqtda yozsa, o'zgarishlar to'qnashadi yoki yo'qoladi. Birini yoping (yoki Sozlamalar → Workspace papkasi orqali alohida nusxadan foydalaning).
       <button class="sm" data-testid="instance-dismiss" @click="instanceConflict = null">Tushunarli</button>
+    </div>
+    <div v-if="secretsStatus?.locked && !secretsHidden" class="instance-warn" role="alert" data-testid="secrets-locked">
+      <span><b>{{ secretsStatus.locked }} ta maxfiy qiymat ochilmadi.</b> Keychain qulflangan yoki kalit boshqa kompyuterda. Qiymatlar yo'qolmagan, lekin ular ochilguncha so'rovlarga qo'yilmaydi.</span>
+      <button class="sm" data-testid="secrets-locked-retry" @click="unlockSecrets">Qayta urinish</button>
+      <button class="sm" data-testid="secrets-locked-dismiss" @click="secretsHidden = true">Yopish</button>
     </div>
     <AppHeader />
     <div class="shell">

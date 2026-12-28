@@ -12,6 +12,7 @@ import Icon from './Icon.vue'
 import StateBlock from './StateBlock.vue'
 import { exportLegacy, importLocalStorage } from '../lib/migrate'
 import type { ReqSettings } from '../lib/settings'
+import { describeSecrets, loadSecrets, retrySecrets, secretsStatus } from '../lib/secrets'
 
 interface Backup { name: string; version: string | null; created: number | null; suffix: string; has_saved_requests: boolean }
 const backups = ref<Backup[]>([])
@@ -35,9 +36,16 @@ async function saveWsDir() {
     wsMsg.value = `Saqlandi. Ilovani yoping va qayta oching.${r.locked_by ? ` ⚠ Bu papka hozir boshqa nusxada ochiq (pid ${r.locked_by.pid ?? '?'}) — avval uni yoping.` : ''}`
   } catch (e: any) { wsErr.value = e.message }
 }
+const secBusy = ref(false)
+async function retryKeychain() {
+  secBusy.value = true
+  try { const ok = await retrySecrets(); if (ok) { showToast('Maxfiy qiymatlar ochildi', 'success'); await ws.load() } else showToast("Keychain ochilmadi", 'error') }
+  catch (e: any) { showToast(e.message, 'error') } finally { secBusy.value = false }
+}
 const loadErr = ref('')
 async function load() {
   loadFiles()
+  loadSecrets()
   try { backups.value = await get('/api/backups'); status.value = await get('/api/status'); loadErr.value = '' } catch (e: any) { loadErr.value = e.message || 'Server javob bermadi' }
 }
 async function create() {
@@ -142,6 +150,13 @@ onMounted(load)
     <label><input type="radio" name="offer-mode" :checked="ws.authOffers.mode === 'dialog'" data-testid="offer-mode-dialog" @change="setOfferMode('dialog')"> Dialog</label>
     <div v-if="offerNodes.length" data-testid="offer-memory" style="margin:8px 0"><div v-for="[k, v] in offerNodes" :key="k" data-testid="offer-memory-row" class="muted">«{{ offerLabel(k) }}»: {{ v.off ? "boshqa so'ralmaydi" : '' }}{{ v.off && v.kept.length ? ' · ' : '' }}{{ v.kept.length ? `${v.kept.length} ta so'rov o'z auth'ida qoldirilgan` : '' }} <button class="sm" data-testid="offer-reset" @click="resetOffer(k)">Qaytarish</button></div></div>
     <p class="saved-note" role="status" data-testid="safety-saved"><template v-if="sfSaved">✓ Saqlandi</template><template v-else>O'zgarishlar avtomatik saqlanadi.</template></p>
+    <template v-if="secretsStatus">
+      <h5 style="margin:14px 0 4px">Maxfiy qiymatlar</h5>
+      <p class="muted" style="max-width:720px" data-testid="secrets-status" :data-mode="secretsStatus.mode">{{ describeSecrets(secretsStatus) }}</p>
+      <p v-if="secretsStatus.message" class="state-error" role="alert" data-testid="secrets-error" style="padding:6px 10px">{{ secretsStatus.message }}</p>
+      <p v-if="secretsStatus.mode === 'keychain'" class="muted" style="max-width:720px;font-size:var(--fs-sm)">Avtomatik zaxiralar ham shifrlangan: ular faqat shu Mac'da ochiladi. Boshqa kompyuterga o'tkazish uchun «Workspace zaxirasi»ni maxfiy qiymatlar va parol bilan oling.</p>
+      <p v-if="secretsStatus.mode === 'keychain' && (secretsStatus.locked || secretsStatus.plain)"><button data-testid="secrets-retry" :disabled="secBusy" @click="retryKeychain">Qayta urinish</button></p>
+    </template>
     <h4 id="s-workspace">Workspace papkasi</h4>
     <p class="muted" style="max-width:720px">Joriy ma'lumotlar papkasi: <code data-testid="ws-dir-current">{{ dsk?.workspace_dir }}</code></p>
     <template v-if="dsk?.desktop">

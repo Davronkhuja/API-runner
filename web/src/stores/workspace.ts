@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { del, get, post, put } from '../api/client'
 import type { Environment, EnvValue } from '../types/model'
+import { isSealed } from '../lib/secrets'
 import { cleanSettings, DEFAULT_AUTH_OFFERS, DEFAULT_SAFETY, type AuthOffers, type ReqSettings, type Safety } from '../lib/settings'
 
 export interface ScriptLimits { timeout_ms: number; memory_mb: number; max_requests: number }
@@ -29,12 +30,13 @@ export const useWorkspace = defineStore('workspace', () => {
     try { scripts.value = await get('/api/scripts/status') } catch { /* eski server */ }
     version.value = (await get('/api/version')).version
   }
+  const usable = (v: EnvValue) => v.enabled && v.key && !isSealed(v.current ?? v.value)
   const activeEnv = computed(() => environments.value.find(e => e.id === activeEnvId.value) ?? null)
   /** Faol env'ning yoqilgan o'zgaruvchilari (globals ustiga). */
   const activeVars = computed<Record<string, string>>(() => {
     const out: Record<string, string> = {}
-    for (const v of globals.value) if (v.enabled && v.key) out[v.key] = v.current ?? v.value
-    for (const v of activeEnv.value?.values ?? []) if (v.enabled && v.key) out[v.key] = v.current ?? v.value
+    for (const v of globals.value) if (usable(v)) out[v.key] = v.current ?? v.value
+    for (const v of activeEnv.value?.values ?? []) if (usable(v)) out[v.key] = v.current ?? v.value
     return out
   })
   async function dismissNameClean() { nameCleanDismissed.value = true; await put('/api/workspace/meta', { nameclean_dismissed: true }) }

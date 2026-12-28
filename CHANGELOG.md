@@ -2,6 +2,19 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/). Versiyalash: SemVer (bosqich tugashi = MINOR, bosqich ichidagi funksiya/tuzatish = PATCH). Yagona manba: `apirunner/__init__.py`.
 
+## [3.0.5] — 2026-12-28 — Security: maxfiy qiymatlar Keychain kaliti bilan shifrlanadi
+### Security
+- **«Secret» turidagi o'zgaruvchilar diskda endi ochiq matnda emas** (macOS): muhitlar, Globals, collection va papka o'zgaruvchilari, Savat. Kalit macOS Keychain'da, qiymatlar fayllarda AES-256-GCM bilan shifrlangan. Ilovadagi ko'rinish va so'rovlar o'zgarmaydi.
+- **Mavjud qiymatlar birinchi ishga tushishda o'zi ko'chadi:** avval zaxira (`…_pre-keychain`), keyin yozish va qayta o'qib solishtirish; xato bo'lsa hamma fayl asl holiga qaytadi. Boshqa workspace'lar ochilganda ko'chadi.
+- **Keychain qulflangan bo'lsa qiymat yo'qolmaydi:** shifrlangan holda qoladi, so'rovga qo'yilmaydi, yuqorida ogohlantirish va «Qayta urinish» chiqadi.
+### Added
+- Sozlamalar → Xavfsizlik: maxfiy qiymatlar holati. `python3 -m apirunner secrets [status|on|off]`: holat, yoqish va o'chirish.
+### Diqqat
+- **3.0.5 dan eski versiyaga qaytishdan oldin** `python3 -m apirunner secrets off` ni yurgizing: eski versiya shifrlangan qiymatni ochmaydi.
+- **Boshqa kompyuterga o'tkazish:** workspace papkasi yoki avtomatik zaxira u yerda maxfiylarni ochmaydi. Sozlamalar → «Workspace zaxirasi» ni maxfiy qiymatlar va parol bilan oling.
+- Ko'chirishdan oldingi zaxiralarda (shu jumladan `…_pre-keychain`) qiymatlar ochiq matnda qoladi; ular avvalgidek oxirgi 20 tadan oshganda tozalanadi.
+- Shifrlanmaydi: Auth tabiga to'g'ridan-to'g'ri yozilgan token/parollar (ularni `{{o'zgaruvchi}}` ga oling), saqlangan javoblar. Linux va Windows'da avvalgidek ochiq matn.
+
 ## [3.0.4] — 2026-12-28 — Fix: so'rov yuborish aniqligi, bekor qilish, maxfiylik va run hajmi
 ### Fixed
 - **Takroriy parametrlar yo'qolardi:** `?id=1&id=2` yuborilganda serverga faqat `id=2` borardi. Endi hammasi, yozilgan tartibda ketadi (Hawk va AWS SigV4 imzosi ham aynan shu URL bo'yicha hisoblanadi).

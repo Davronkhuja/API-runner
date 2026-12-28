@@ -13,6 +13,7 @@ import time
 import zipfile
 
 from .. import __version__
+from ..storage.vault import count_values
 
 KIND = "api-runner-workspace"
 
@@ -27,6 +28,17 @@ class PasswordRequired(ValueError):
 
 class BadPassword(ValueError):
     pass
+
+
+class SecretsLocked(ValueError):
+    pass
+
+
+LOCKED_TEXT = "Ba'zi maxfiy qiymatlar ochilmadi (Keychain qulflangan yoki kalit boshqa kompyuterda). Maxfiylarsiz eksport qiling yoki Keychain'ni oching"
+
+
+def has_locked(doc):
+    return count_values(doc)[1] > 0
 
 
 def _kdf(password, salt):
@@ -103,11 +115,11 @@ def export_zip(ws, include_state=False, include_secrets=False, password=None):
     buf = io.BytesIO()
     counts = {"collections": 0, "environments": 0, "files": 0}
 
-    def put(z, arc, path, scrub=None):
-        if scrub is None or include_secrets:
-            z.write(path, arc)
-        else:
-            z.writestr(arc, json.dumps(scrub(ws._read(path)), indent=2, ensure_ascii=False))
+    def put(z, arc, path, scrub):
+        doc = ws._read(path)                                          # diskda shifrlangan qiymatlar ochiladi: kalit bu kompyuterdan tashqariga chiqmaydi
+        if include_secrets and has_locked(doc):
+            raise SecretsLocked(LOCKED_TEXT)
+        z.writestr(arc, json.dumps(doc if include_secrets else scrub(doc), indent=2, ensure_ascii=False))
     with ws.lock, zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         for fn in sorted(os.listdir(ws._p("collections"))):
             if fn.endswith(".json"):

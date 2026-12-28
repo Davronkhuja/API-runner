@@ -5,7 +5,7 @@ from flask import Blueprint, current_app, jsonify, request
 
 from ..core import scripting
 from ..core.scripting.sandbox import Limits
-from ..storage import files, findreplace, model, tree_ops
+from ..storage import files, findreplace, model, protect, tree_ops
 from ..storage.migrate import import_localstorage
 from ..storage.trash import TrashError
 from ..storage.workspace import Conflict, NotFound
@@ -377,6 +377,27 @@ def status():
                     "meta": _ws().meta()})
 
 
+# ── maxfiy qiymatlarni saqlash (Keychain) ──
+def _secrets_status():
+    last = current_app.config.get("SECRETS_RESULT") or {}
+    return jsonify({**protect.status(_ws()), "message": last.get("message", ""), "backup": last.get("backup")})
+
+
+@bp.get("/secrets")
+def secrets_status():
+    return _secrets_status()
+
+
+@bp.post("/secrets/retry")
+def secrets_retry():
+    """Keychain qulfi ochilgach qayta urinish: kalitni o'qiydi va ochiq qolganlarini shifrlaydi."""
+    from .. import __version__
+    ws = _ws()
+    ws.vault.retry()
+    current_app.config["SECRETS_RESULT"] = protect.seal_existing(ws, current_app.extensions["saved_file"], __version__, current_app.extensions["backup_dir"])
+    return _secrets_status()
+
+
 @bp.get("/backups")
 def list_backups():
     from ..storage import backup as bk
@@ -432,6 +453,9 @@ def restore_backup_route():
         with ws.lock:
             pre = restore_backup(os.path.join(bdir, os.path.basename(name)), ws.root,
                                  current_app.extensions["saved_file"], __version__, bdir)
+            ws.load_sealing()
+            # eski zaxirada maxfiylar ochiq matnda bo'lishi mumkin; asl nusxasi zaxiraning o'zida turibdi
+            current_app.config["SECRETS_RESULT"] = protect.seal_existing(ws, "", __version__, bdir, backup=False)
     except (ValueError, FileNotFoundError) as e:
         return jsonify({"error": str(e)}), 400
     return jsonify({"ok": True, "pre_restore": os.path.basename(pre)})

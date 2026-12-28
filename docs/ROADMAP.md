@@ -122,6 +122,11 @@ Belgilar: [x] bajarildi va e2e bilan qoplangan · [~] qisman / ataylab boshqacha
 - [x] **Paketlash:** pywebview desktop rejimi, macOS `.app` build skripti (PyInstaller) — v3.0.0
 - [x] Yakuniy UI audit (to'liq matritsa) — v3.0.0
 
+## v3.0.5 — maxfiy qiymatlar
+- [x] «Secret» o'zgaruvchilar diskda shifrlangan, kalit macOS Keychain'da; zaxira va rollback bilan ko'chirish
+- [ ] Auth tabidagi token/parollarni ham shifrlash
+- [ ] Linux (Secret Service) va Windows (DPAPI)
+
 ## v3.0.4 — audit tuzatishlari
 - [x] Takroriy parametrlar, GET body, timeout sozlamasi va «Bekor qilish», retry faqat vaqtinchalik xatoda va xavfsiz metodlarda
 - [x] `state.db` 0600, tarixda token/parollarni yashirish · [ ] secret'larni macOS Keychain'ga ko'chirish

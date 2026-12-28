@@ -12,6 +12,7 @@ import tempfile
 import time
 
 from . import __version__
+from .storage.vault import Vault, count_values
 
 EXIT_FAIL, EXIT_USAGE = 1, 2
 
@@ -77,6 +78,9 @@ def load_env(spec, args):
         ws = Workspace(wdir)
         for e in ws.list_environments():
             if spec.lower() in ((e.get("name") or "").lower(), e["id"].lower()):
+                locked = count_values(e)[1]
+                if locked:
+                    sys.stderr.write(f"ogohlantirish: {locked} ta maxfiy qiymat ochilmadi (Keychain) — ular so'rovlarga qo'yilmaydi\n")
                 return e
     raise CliError(f"Environment topilmadi: {spec}")
 
@@ -214,7 +218,7 @@ def cmd_run(args):
             else:
                 env["values"].append({"key": k, "value": v, "enabled": True, "type": "default"})
     with tempfile.TemporaryDirectory(prefix="apirunner-cli-") as tmp:
-        ws = Workspace(os.path.join(tmp, "ws"))
+        ws = Workspace(os.path.join(tmp, "ws"), vault=Vault(None))        # vaqtinchalik papka: Keychain kerak emas
         db = StateDB(os.path.join(ws.root, "state.db"))
         mgr = RunManager(RunStore(db), db, ws, CookieStore(os.path.join(ws.root, "state.db")), (os.getcwd(), base_dir, ws.root))
         ws.save_collection(col)
@@ -293,6 +297,34 @@ def cmd_serve(args):
     return 0
 
 
+def cmd_secrets(args):
+    """Maxfiy qiymatlar holati / shifrlashni yoqish yoki o'chirish. O'zgarishdan oldin zaxira olinadi."""
+    from .storage import protect
+    from .storage.vault import KeyUnavailable
+    from .storage.workspace import Workspace
+    wdir = _workspace_dir(args)
+    if not os.path.isdir(wdir):
+        raise CliError(f"Workspace topilmadi: {wdir}")
+    ws = Workspace(wdir)
+    backups = args.backups or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "backups")
+    if args.action == "off":
+        try:
+            n = protect.unseal_all(ws, "", __version__, backups)
+        except KeyUnavailable as e:
+            raise CliError(str(e)) from e
+        print(f"Shifrlash o'chirildi: {n} ta qiymat diskda ochiq matnda. Zaxiralar: {backups}")
+    elif args.action == "on":
+        ws.set_sealing(True)
+        r = protect.seal_existing(ws, "", __version__, backups)
+        if r["status"] in ("failed", "unavailable", "off"):
+            raise CliError(r["message"] or ("Bu tizimda Keychain yo'q" if r["status"] == "off" else "Keychain ochilmadi"))
+        print(f"Shifrlash yoqildi: {r['sealed']} ta qiymat shifrlandi")
+    st = protect.status(ws)
+    print({"keychain": "Kalit: macOS Keychain", "plain": "Shifrlash o'chirilgan", "none": "Bu tizimda Keychain yo'q: qiymatlar ochiq matnda"}[st["mode"]])
+    print(f"Shifrlangan: {st['sealed']} · ochiq matnda: {st['plain']} · hozir ochilmayotgan: {st['locked']}")
+    return 0
+
+
 def build_parser():
     p = argparse.ArgumentParser(prog="apirunner", description="API Runner: lokal Postman-ga o'xshash klient (UI), newman analogi (`run`), mock server va hujjat generatori.")
     p.add_argument("--version", action="version", version=f"apirunner {__version__}")
@@ -342,6 +374,11 @@ def build_parser():
     d.add_argument("--workspace")
     d.add_argument("--collection")
     d.set_defaults(fn=cmd_docs)
+    k = sub.add_parser("secrets", help="maxfiy qiymatlar: holat, Keychain bilan shifrlashni yoqish/o'chirish")
+    k.add_argument("action", nargs="?", choices=("status", "on", "off"), default="status")
+    k.add_argument("--workspace")
+    k.add_argument("--backups", help="zaxiralar papkasi")
+    k.set_defaults(fn=cmd_secrets)
     return p
 
 

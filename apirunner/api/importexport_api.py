@@ -104,6 +104,11 @@ def import_apply_route():
 
 
 # ── eksport ──
+@bp.errorhandler(ws_export.SecretsLocked)
+def _secrets_locked(e):
+    return jsonify({"error": str(e)}), 409
+
+
 def _download(data, filename, mime):
     body = data if isinstance(data, (bytes, str)) else json.dumps(data, indent=2, ensure_ascii=False)
     return Response(body, mimetype=mime, headers={"Content-Disposition": f'attachment; filename="{filename}"', "Cache-Control": "no-store"})
@@ -123,6 +128,8 @@ def export_collection(cid):
         return jsonify({"error": "Collection topilmadi"}), 404
     name = col["info"]["name"]
     if fmt == "postman":
+        if request.args.get("secrets") == "1" and ws_export.has_locked(col):
+            raise ws_export.SecretsLocked(ws_export.LOCKED_TEXT)
         return _download(pm_export.export_collection(col, strip_secrets=request.args.get("secrets") != "1"), _fname(name, "postman_collection.json"), "application/json")
     if fmt in ("openapi", "openapi-yaml"):
         doc = oas_export.export_openapi(col)

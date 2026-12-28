@@ -15,6 +15,7 @@ from . import scripting
 from .engine import ExecContext, execute
 from .variables import replace_variables, resolve_form_body
 from .scripting.sandbox import Limits, ScriptSession, ScriptSource
+from ..storage.vault import is_sealed
 
 SCOPES = ("globals", "collection", "environment", "data", "local")
 
@@ -77,7 +78,8 @@ def effective(row):
 
 
 def _vars_of(rows):
-    return {r["key"]: effective(r) for r in (rows or []) if r.get("key") and not r.get("disabled") and r.get("enabled", True)}
+    # ochilmagan (Keychain qulflangan) qiymat — yo'q hisoblanadi: shifrlangan matn serverga yuborilmasin
+    return {r["key"]: effective(r) for r in (rows or []) if r.get("key") and not r.get("disabled") and r.get("enabled", True) and not is_sealed(effective(r))}
 
 
 def load_scopes(ws, ref, row=None):

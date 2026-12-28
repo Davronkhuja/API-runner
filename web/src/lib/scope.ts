@@ -7,6 +7,7 @@ import { resolveAuth, authHeader, type AuthDraft, type PmAuth } from './auth'
 import { specFromDraft, type RequestDraft } from './draft'
 import { ensureToken, tokenFor } from './oauth'
 import { mergeSettings } from './settings'
+import { isSealed } from './secrets'
 
 export interface VarInfo { value: string; scope: string; secret: boolean }
 export type VarMap = Record<string, VarInfo>
@@ -16,6 +17,7 @@ export function layer(out: VarMap, rows: Raw[] | undefined, scope: string) {
   for (const v of rows ?? []) {
     if (!v?.key || v.disabled || v.enabled === false) continue
     const val = v.current != null ? v.current : v.value        // muhit/globals: Joriy qiymat Boshlang'ichdan ustun
+    if (isSealed(val)) continue                                // Keychain ochilmagan: shifrlangan matn serverga yuborilmaydi
     out[v.key] = { value: val == null ? '' : String(val), scope, secret: v.type === 'secret' }
   }
 }

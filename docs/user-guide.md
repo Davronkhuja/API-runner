@@ -44,6 +44,8 @@ Yagona so'rov tasdiqsiz yuboriladi (sukut). Xohlasangiz Sozlamalar → Xavfsizli
 ## 4. O'zgaruvchilar va muhitlar
 `{{nom}}` — URL, header, body va auth'da. Yozishni `{{` bilan boshlasangiz, avtoto'ldirish chiqadi. Doira (scope): global → collection → muhit → lokal. Muhit o'zgaruvchisida **Initial** va **Current** qiymat bor (eksportga faqat Initial ketadi; Secret turidagilar yashiriladi).
 
+**Maxfiy qiymatlar (macOS):** turi «secret» bo'lgan o'zgaruvchi diskda shifrlanadi, kaliti macOS Keychain'da. Yuqorida «maxfiy qiymat ochilmadi» chiqsa, Keychain qulfini ochib «Qayta urinish»ni bosing. Boshqa kompyuterga o'tkazish: Sozlamalar → «Workspace zaxirasi», maxfiy qiymatlar va parol bilan. Auth tabida ham `{{token}}` ishlating: u yerga bevosita yozilgan token shifrlanmaydi.
+
 ![Muhit](img/env-tab.png)
 ![Quick look](img/env-eye.png)
 

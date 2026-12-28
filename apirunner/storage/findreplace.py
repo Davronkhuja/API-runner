@@ -2,6 +2,7 @@
 qidirish, oldindan ko'rish va tanlanganlarini almashtirish. Tuzilma kalitlari/id'lar hech qachon tegilmaydi."""
 import re
 
+from .vault import is_sealed
 from . import model
 
 TARGETS = ("name", "url", "params", "headers", "body", "auth", "scripts", "description", "variables", "environments")
@@ -62,7 +63,7 @@ def _fields_of_collection(col, targets):
         is_lines = isinstance(v, list)
         if is_lines:
             v = "\n".join(str(x) for x in v)
-        if not isinstance(v, str) or not v or len(v) > MAX_TEXT:
+        if not isinstance(v, str) or not v or len(v) > MAX_TEXT or is_sealed(v):          # ochilmagan maxfiy qiymat: shifrlangan matnga tegilmaydi
             return
         out.append(Field(id=f"c:{cid}:{owner_id}:" + "/".join(str(p) for p in path), doc_kind="collection", doc=col, doc_id=cid, doc_name=cname, owner_kind=owner_kind,
                          owner_id=owner_id, owner_name=owner_name, path=path, label=label, secret=secret, text=v, is_lines=is_lines))
@@ -136,7 +137,7 @@ def _fields_of_env(env):
     for i, row in enumerate(env.get("values") or []):
         for k, label in (("value", "Initial"), ("current", "Current")):
             v = row.get(k)
-            if isinstance(v, str) and v:
+            if isinstance(v, str) and v and not is_sealed(v):
                 out.append(Field(id=f"e:{env['id']}::values/{i}/{k}", doc_kind="environment", doc=env, doc_id=env["id"], doc_name=env.get("name", ""), owner_kind="environment", owner_id=env["id"],
                                  owner_name=env.get("name", ""), path=["values", i, k], label=f"{row.get('key', '')} ({label})", secret=row.get("type") == "secret", text=v, is_lines=False))
     return out
