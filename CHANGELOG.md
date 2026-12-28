@@ -2,6 +2,42 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/). Versiyalash: SemVer (bosqich tugashi = MINOR, bosqich ichidagi funksiya/tuzatish = PATCH). Yagona manba: `apirunner/__init__.py`.
 
+## [3.1.0] — 2026-12-28 — AI yordamchi, Claude uchun MCP server, fon monitori va Telegram
+Uchala imkoniyat **sukut bo'yicha o'chiq**: siz yoqmaguningizcha hech qayerga ulanmaydi. Sozlash: Sozlamalar → «AI va integratsiyalar».
+### Added
+- **AI yordamchi:** javob panelidagi «AI» tugmasi (faqat yoqilganda ko'rinadi) javobdan `pm.test` testlari yozadi yoki javob va xatoni tushuntiradi. OpenAI bilan mos har qanday lokal server: vLLM, Ollama, LM Studio, Open WebUI (ichki CA sertifikati bilan ham). Taklif qilingan kod avval ko'rsatiladi, sintaksisi tekshiriladi va faqat tugma bosilsa Tests oxiriga qo'shiladi; o'zi ishga tushmaydi va saqlanmaydi. Ichki tarmoqdan tashqaridagi manzil alohida ruxsat so'raydi.
+- **MCP server** (`apirunner mcp`): Claude Code va Claude Desktop saqlangan so'rovlarni ko'radi va ishga tushiradi. Faqat tanlangan collection'lar; faqat GET/HEAD/OPTIONS, boshqa metodlar alohida ruxsat bilan va faqat test/dev host'larga; so'rovni boshqa serverga burib bo'lmaydi; har chaqiruv tarixga `mcp` turi bilan yoziladi. MCP 2026-07-28 va undan oldingi versiyalar.
+- **Fon monitori** (`apirunner monitor`, macOS'da `--install`): monitorlar ilova yopiq bo'lsa ham ishlaydi. Ilova va fon xizmati birga ochiq bo'lsa ham har tekshiruv bir marta yuriladi.
+- **Telegram xabarlari:** monitor yiqilganda bitta, tiklanganda bitta xabar; yuborilmasa keyingi yurishda qayta uriniladi va sababi Monitor oynasida ko'rinadi. Har monitorda alohida belgilanadi.
+- Monitorda **«HTTP 4xx/5xx javob ham xato»** belgisi: yangi monitorlarda yoqilgan, eskilari avvalgidek ishlaydi.
+### Changed
+- Run tarixi chegarasi har tur uchun alohida: tez-tez ishlaydigan monitor Runner natijalarini siqib chiqarmaydi.
+### Fixed
+- Sozlamalar → Xavfsizlik: belgi saqlanayotgan paytda host maydoniga yozilayotgan matn server javobi kelganda o'chib ketishi mumkin edi.
+### Security
+- AI va MCP'ga ketadigan matnda tokenlar, parollar, maxfiy o'zgaruvchilar `***` bilan yashiriladi. Kalitlar `workspace/integrations.json` da (faqat egasi o'qiydi, 0600), API javobida va workspace zip eksportida chiqmaydi. Batafsil: `docs/security-review.md`, `docs/adr/0012-ai-mcp-background-monitor.md`.
+
+## [3.0.3] — 2026-12-25 — Fix: qo'lda yozilgan Authorization header va Basic Auth
+### Fixed
+- **Authorization ikki marta yuborilardi:** Headers'da `authorization` (kichik harf bilan) va Auth tabi birga bo'lsa, so'rovga ikkala sarlavha ketardi. Endi header nomlari katta-kichik harf farqsiz solishtiriladi va **qo'lda yozilgan header ustun** (Postman kabi): Auth bu holda yuborilmaydi.
+### Added
+- **«Auth'ga ko'chirish»:** Headers'da yoqilgan `Authorization: Basic <base64>` yoki `Bearer <token>` bo'lsa, Auth va Headers tablarida ogohlantirish chiqadi; bir bosishda token decode qilinadi (Basic → login/parol, Bearer → token, `{{o'zgaruvchi}}` saqlanadi), Auth tabiga yoziladi va header qatori olib tashlanadi.
+- **Konflikt ogohlantirishi:** Auth (o'zi yoki papkadan meros) bilan birga qo'lda Authorization header bo'lsa — «header yuboriladi, bu Auth e'tiborsiz qoldiriladi». Tanilmagan sxemalar (Digest va h.k.) uchun «Headers'ga o'tish».
+- **Basic Auth → «Tayyor tokenni joylashtirish»:** `Basic xxx` yoki faqat base64 joylashtirilsa login va parolga ajratiladi; noto'g'ri token uchun aniq xabar.
+- **Import:** cURL, Postman, HAR va Insomnia'dagi qo'lda yozilgan `Authorization` (Basic/Bearer) so'rovning Auth'iga ko'chadi (so'rovda o'z auth'i bo'lmasa; o'chirilgan qator, `{{o'zgaruvchi}}`li Basic va tanilmagan sxemalar tegilmaydi); oldindan ko'rishda nechta so'rov ko'chgani ko'rsatiladi.
+- Testlar: `lib/authheader.test.ts`, `tests/test_auth_header.py`, `tests/e2e/test_auth_header_ui.py`.
+
+## [3.0.2] — 2026-11-12 — Fix: ortiqcha ogohlantirishlar kamaytirildi
+### Changed
+- **Yagona so'rovdagi tasdiq — sukut O'CHIQ** (Postman'da yo'q; xavfli joy Runner/Batch — u yerda RunGuard o'zgarmadi). Sozlamalar → Xavfsizlik → «DELETE tasdig'i» yoqilsa ham: faqat **DELETE** (POST/PUT/PATCH kundalik ish), faqat **Prod muhit** yoki foydalanuvchi «prod» deb belgilagan host. Dialogda **«Bu host uchun boshqa so'ramaslik»** (saqlanadi) va **«Bu sessiyada boshqa so'ramaslik»** belgilari; tanlov Sozlamalar → Xavfsizlik'da ko'rinadi va qaytarib olinadi. Muhitdagi «POST/PUT/PATCH/DELETE tasdig'i» belgisi olib tashlandi.
+- **Migratsiya:** v3.0.1 dagi `safety.host_confirm` (sukut yoqiq edi) ishga tushganda o'chiriladi (`single_confirm=false`), idempotent.
+- **«Meros'ga o'tkazish» taklifi** faqat haqiqiy nomzod bo'lsa va faqat auth turi/tokeni haqiqatan o'zgarganda: o'z auth'i papkaning YANGI yoki ESKI auth'iga **aynan teng** (tur va token) so'rovlar; boshqacha auth'li so'rovlar sanalmaydi. Sukut — yengil **toast** («N ta so'rov eski tokenni ishlatyapti» + «Meros'ga o'tkazish» tugmasi, 8 s); dialog — Sozlamalar'da tanlanadi.
+- Dialogda **«Bu papka uchun boshqa so'ramaslik»**; «o'z auth'ida qoldirilgan» so'rovlar eslab qolinadi (workspace meta) va qayta taklif qilinmaydi; Sozlamalar'da ko'rinadi va qaytariladi. Overview'da kichik havola: «N ta so'rovda o'z auth'i — ko'rib chiqish».
+### Fixed
+- Sozlamalar → Xavfsizlik: ketma-ket tez o'zgartirishda (belgi + matn maydoni) oldingi saqlash javobi yangi yozilgan qiymatni bosib ketardi; saqlashlar endi navbat bilan bajariladi.
+### Added
+- Toast'da amal tugmasi; tasdiq dialogida belgilar (`askConfirmChecks`).
+
 ## [3.0.1] — 2026-11-11 — Fix: so'rov asosidagi xavfsizlik (Runner/Batch), tanishtiruv, .app workspace tanlovi
 ### Fixed
 - **KRITIK — Runner muhit turiga qarab himoyalanardi:** muhitsiz (yoki Dev) holatda butun collection (POST/PATCH/DELETE bilan) prod host'larga belgilangan holda ochilardi. Endi himoya **so'rovning o'ziga** (metod + host) qaraydi:

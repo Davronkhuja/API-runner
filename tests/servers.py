@@ -242,3 +242,34 @@ class FlaskServer:
 
     def stop(self):
         self.srv.shutdown()
+
+
+class IntegrationsFake:
+    """OpenAI bilan mos server va Telegram Bot API (bitta portda)."""
+    def __init__(self):
+        app = Flask("fake")
+        self.seen, self.reply, self.tg_ok, self.reject_extra, self.finish = [], "```javascript\npm.test('Status 200', () => pm.response.to.have.status(200))\n```", True, False, "stop"
+
+        @app.get("/v1/models")
+        def models():
+            return jsonify({"data": [{"id": "qwen"}, {"id": "a-model"}]})
+
+        @app.post("/v1/chat/completions")
+        def chat():
+            d = request.get_json()
+            self.seen.append({"auth": request.headers.get("Authorization"), "body": d})
+            if self.reject_extra and "chat_template_kwargs" in d:
+                return jsonify({"error": "unknown field"}), 400
+            return jsonify({"choices": [{"message": {"content": self.reply}, "finish_reason": self.finish}]})
+
+        @app.post("/bot<token>/<method>")
+        def bot(token, method):
+            self.seen.append({"method": method, "body": request.get_json()})
+            if not self.tg_ok:
+                return jsonify({"ok": False, "description": "Forbidden: bot was blocked"}), 403
+            if method == "getUpdates":
+                return jsonify({"ok": True, "result": [{"message": {"chat": {"id": 77, "first_name": "Ali"}}}, {"message": {"chat": {"id": 77, "first_name": "Ali"}}}, {"channel_post": {"chat": {"id": -100, "title": "Kanal"}}}]})
+            return jsonify({"ok": True, "result": {}})
+        self.srv = make_server("127.0.0.1", 0, app, threaded=True)
+        self.url = f"http://127.0.0.1:{self.srv.server_port}"
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()

@@ -3,7 +3,7 @@ import base64
 
 from ..exporters import workspace as wsexp
 from ..storage import model
-from .common import ImportErr, detect, is_curl, parse_structured, stats
+from .common import ImportErr, detect, is_curl, lift_auth_headers, parse_structured, stats
 from .curl import import_curl
 from .har import import_har
 from .insomnia import import_insomnia
@@ -54,6 +54,10 @@ def parse_source(content, name="", encoding=None, password=None):
             out["collections"] = [import_har(doc, warn)]
         elif kind == "insomnia":
             out["collections"], out["environments"] = import_insomnia(doc, warn)
+    if out["kind"] != "workspace":                                            # o'z formatimiz o'zgartirilmaydi
+        moved = sum(lift_auth_headers(c) for c in out["collections"])
+        if moved:
+            warn.append(f"{moved} ta so'rovda qo'lda yozilgan Authorization header Auth tabiga (Basic/Bearer) ko'chirildi")
     out["label"] = KIND_LABEL.get(out["kind"], out["kind"])
     return out
 

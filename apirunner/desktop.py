@@ -14,7 +14,7 @@ import threading
 from werkzeug.serving import make_server
 
 CONFIG = "desktop.json"
-SKIP_COPY = (".lock", ".session.lock")
+SKIP_COPY = (".lock", ".session.lock", ".monitor.lock", ".monitors.lock", ".integrations.lock")
 
 
 def default_home():

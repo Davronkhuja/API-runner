@@ -50,8 +50,8 @@ _EXTRA = {}
 def extra_servers():
     """WS / SSE / GraphQL test serverlari (bir marta ishga tushadi)."""
     if not _EXTRA:
-        from tests.servers import FlaskServer, WsServer, build_graphql_app, build_sse_app
-        _EXTRA.update(ws=WsServer().start().url, sse=FlaskServer(build_sse_app()).url, gql=FlaskServer(build_graphql_app()).url)
+        from tests.servers import FlaskServer, IntegrationsFake, WsServer, build_graphql_app, build_sse_app
+        _EXTRA.update(ws=WsServer().start().url, sse=FlaskServer(build_sse_app()).url, gql=FlaskServer(build_graphql_app()).url, ai=IntegrationsFake().url)
     return _EXTRA
 
 
@@ -284,6 +284,21 @@ def scenes(base, echo):
         p.locator("[data-name=\"Katta collection\"]").first.click(button="right"); p.click("[data-act=export]"); p.wait_for_selector("[data-testid=export-dialog]")
     S["export-dialog"] = export_dlg
     S["settings-io"] = lambda p: (p.click("[data-testid=settings-btn]"), p.click("[data-testid=settings-nav] button:has-text('Import')"), p.wait_for_selector("[data-testid=io-workspace-zip]"))
+    def integrations(p):
+        """AI, MCP va Telegram bo'limlari to'liq to'ldirilgan holda (soxta lokal server)."""
+        api(base, "PUT", "/api/integrations/ai", {"enabled": True, "base_url": extra_servers()["ai"] + "/v1", "model": "qwen", "api_key": "k"})
+        api(base, "PUT", "/api/integrations/mcp", {"enabled": True, "collections": [api(base, "GET", "/api/workspace")["collections"][0]["id"]]})
+        api(base, "PUT", "/api/integrations/telegram", {"enabled": True, "bot_token": "123456:" + "A" * 35, "chat_id": "77"})
+        p.reload(); js_ready(p)
+    def integrations_tab(p):
+        integrations(p); p.click("[data-testid=settings-btn]"); p.click("[data-testid=settings-nav] button:has-text('AI va')"); p.wait_for_selector("[data-testid=mcp-cmd]")
+    S["settings-integrations"] = integrations_tab
+    def ai_dialog(p, kind="tests"):
+        integrations(p); open_req(p, "Oddiy so'rov"); send(p); p.click("[data-testid=ai-open]"); p.wait_for_selector("[data-testid=ai-code]")
+        if kind == "explain":
+            p.click("[data-testid=ai-kind-explain]"); p.wait_for_selector("[data-testid=ai-text]")
+    S["ai-tests"] = ai_dialog
+    S["ai-explain"] = lambda p: ai_dialog(p, "explain")
     def wsexp(p):
         p.click("[data-testid=settings-btn]"); p.click("[data-testid=io-workspace-zip]"); p.wait_for_selector("[data-testid=wsexport-dialog]")
         p.check("[data-testid=wsexport-secrets]"); p.check("[data-testid=wsexport-encrypt]"); p.fill("[data-testid=wsexport-password]", "abc"); p.wait_for_selector("[data-testid=wsexport-pwerror]")

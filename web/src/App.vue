@@ -43,6 +43,7 @@ import ConsolePanel from './components/ConsolePanel.vue'
 import Welcome from './components/Welcome.vue'
 import Icon from './components/Icon.vue'
 import CmdK from './components/CmdK.vue'
+import { loadIntegrations } from './lib/integrations'
 import { parseCurl, applyCurlToDraft } from './lib/curl'
 import { parseDataFile, isDataFile } from './lib/datafile'
 import HistoryDrawer from './components/HistoryDrawer.vue'
@@ -115,6 +116,7 @@ const isEditable = (t: EventTarget | null) => t instanceof HTMLElement && (t.isC
 // Tanishtiruv: faqat workspace BO'SH bo'lganda (so'rovlar soni 0) va hali ko'rsatilmagan bo'lsa; `?onboarding=1` majburlaydi; avtomatlashtirilgan brauzerda (testlar) o'zi chiqmaydi
 const ONB_KEY = 'apirunner.onboarded'
 const onboarding = ref(false)
+function runToast() { const a = toast.value?.action; toast.value = null; a?.run() }
 const instanceConflict = ref<{ pid?: number; version?: string; mode?: string } | null>(null)
 const countRequests = (items: any[]): number => items.reduce((n, i) => n + (i.item ? countRequests(i.item) : 1), 0)
 function maybeOnboard() {
@@ -145,6 +147,7 @@ onMounted(async () => {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushTreeOnUnload() })
   await Promise.all([tree.load(), ws.load(), hist.load()])
   maybeOnboard()
+  loadIntegrations().catch(() => {})                 // AI tugmasi faqat yoqilgan bo'lsa ko'rinadi; o'qilmasa o'chiq qoladi
   get('/api/instance').then((i: any) => { if (i.conflict) instanceConflict.value = i.holder ?? {} }).catch(() => {})
   const st = await get('/api/ui-state').catch(() => ({}))
   if (st.expanded) tree.expandedOverride = st.expanded
@@ -241,6 +244,7 @@ function openRunnerWithData(name: string, text: string) {
     </Dialog>
     <Dialog v-if="confirmDialog" title="Tasdiqlash" testid="confirm-dialog" width="460px" top @close="confirmDialog.resolve(false)">
       <p style="margin:0;line-height:1.5">{{ confirmDialog.msg }}</p>
+      <label v-for="c in confirmDialog.checks ?? []" :key="c.id" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input v-model="confirmDialog.checked![c.id]" type="checkbox" :data-testid="'confirm-check-' + c.id"> {{ c.label }}</label>
       <template #footer>
         <button @click="confirmDialog.resolve(false)">Bekor qilish</button>
         <button class="primary" data-testid="confirm-ok" data-autofocus @click="confirmDialog.resolve(true)">{{ confirmDialog.ok }}</button>
@@ -268,7 +272,7 @@ function openRunnerWithData(name: string, text: string) {
         <button class="primary" data-testid="saveas-ok" @click="confirmSaveAs">Saqlash</button>
       </template>
     </Dialog>
-    <div v-if="toast" class="toast" data-testid="toast">{{ toast.msg }}</div>
+    <div v-if="toast" class="toast" data-testid="toast" :role="toast.action ? 'alert' : 'status'">{{ toast.msg }}<button v-if="toast.action" class="toast-act" data-testid="toast-action" @click="runToast">{{ toast.action.label }}</button></div>
   </div>
   <div v-else class="empty">Yuklanmoqda…</div>
   <HistoryDrawer v-model="histOpen" />

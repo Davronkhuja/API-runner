@@ -1,4 +1,4 @@
-"""`apirunner` buyruq qatori: `serve` (UI, sukut), `run` (newman analogi), `mock`, `docs`.
+"""`apirunner` buyruq qatori: `serve` (UI, sukut), `run` (newman analogi), `mock`, `docs`, `mcp` (Claude uchun), `monitor` (fon monitori).
 
     apirunner run collection.json -e env.json -d data.csv -n 3 --reporters cli,json,junit,html --bail
 Chiqish kodi: 0 — hammasi yaxshi; 1 — so'rov xatosi yoki test yiqildi; 2 — noto'g'ri foydalanish/kirish fayli.
@@ -293,6 +293,36 @@ def cmd_serve(args):
     return 0
 
 
+def cmd_mcp(args):
+    from .mcp_server import main as mcp_main
+    return mcp_main(_workspace_dir(args))
+
+
+def cmd_monitor(args):
+    from . import launch_agent, monitor_daemon
+    wdir = os.path.abspath(_workspace_dir(args))
+    try:
+        if args.install:
+            launch_agent.install(wdir)
+            print(f"Fon monitori o'rnatildi. Jurnal: {launch_agent.LOG_FILE}")
+        elif args.uninstall:
+            launch_agent.uninstall()
+            print("Fon monitori o'chirildi.")
+        elif args.status:
+            from .monitor import lease_holder
+            st, who = launch_agent.status(wdir), lease_holder(monitor_daemon.active_workspace(wdir))
+            owner = ("fon xizmati" if who.get("mode") == "background" else "ilova") + f" (pid {who.get('pid')})" if who else "hech kim"
+            print("O'rnatilgan: " + ("ha" if st["installed"] else "yo'q"))
+            print("Hozir yurgizayotgan: " + owner)
+        else:
+            if not os.path.isfile(os.path.join(wdir, "workspace.json")):
+                raise CliError(f"Workspace topilmadi: {wdir}")
+            return monitor_daemon.main(wdir)
+    except launch_agent.AgentError as e:
+        raise CliError(str(e)) from e
+    return 0
+
+
 def build_parser():
     p = argparse.ArgumentParser(prog="apirunner", description="API Runner: lokal Postman-ga o'xshash klient (UI), newman analogi (`run`), mock server va hujjat generatori.")
     p.add_argument("--version", action="version", version=f"apirunner {__version__}")
@@ -342,6 +372,16 @@ def build_parser():
     d.add_argument("--workspace")
     d.add_argument("--collection")
     d.set_defaults(fn=cmd_docs)
+    c = sub.add_parser("mcp", help="Claude uchun MCP server (stdio); Sozlamalar'da yoqiladi")
+    c.add_argument("--workspace")
+    c.set_defaults(fn=cmd_mcp)
+    b = sub.add_parser("monitor", help="monitorlarni ilovasiz (fonda) yurgizish")
+    b.add_argument("--workspace")
+    g = b.add_mutually_exclusive_group()
+    g.add_argument("--install", action="store_true", help="macOS: kompyuter yonganda o'zi ishga tushadigan qilish")
+    g.add_argument("--uninstall", action="store_true")
+    g.add_argument("--status", action="store_true")
+    b.set_defaults(fn=cmd_monitor)
     return p
 
 

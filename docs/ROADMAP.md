@@ -108,6 +108,10 @@ Belgilar: [x] bajarildi va e2e bilan qoplangan · [~] qisman / ataylab boshqacha
 - [x] Cmd+K qidiruv palitrasi (v2.2.1)
 - [x] **Workspace almashtirgich**: bir nechta izolyatsiyalangan workspace (yaratish, nomlash, almashtirish, o'chirish — Savatga) — v2.9.0
 
+- [x] **AI yordamchi** (lokal LLM): javobdan test yozish, xatoni tushuntirish — v3.1.0 (`docs/adr/0012-ai-mcp-background-monitor.md`)
+- [x] **MCP server** (`apirunner mcp`): Claude saqlangan so'rovlarni ishga tushiradi — v3.1.0
+- [x] **Fon monitori** (macOS LaunchAgent) va **Telegram** xabarlari — v3.1.0
+
 ## Dizayn va yorliqlar (v2.2.1–2.2.2)
 - [x] Yangi dizayn tizimi (`docs/design/*.dc.html` maketlari, tokenlar, lokal shriftlar, ⌘K, bosh sahifa, Runner maketi)
 - [x] Import va Runner — ⌘K palitrasida (maketdagi ⌘O/⌘R, shuningdek ⌘⇧O/⌘⇧R Chrome'da "fayl ochish", "hard reload" va "bookmark manager" bilan to'qnashgani uchun yorliq berilmadi; v2.2.3)

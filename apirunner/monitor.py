@@ -1,5 +1,5 @@
 """Rejalashtirilgan run'lar (monitor): cron ifoda bo'yicha collection/papkani yurgizadi, natijani run tarixiga (kind=monitor) yozadi,
-xatoda macOS bildirishnomasi yuboradi. Ro'yxat — workspace/monitors.json (workspace'ga bog'liq)."""
+xatoda macOS bildirishnomasi va (yoqilgan bo'lsa) Telegram xabari yuboradi. Ro'yxat — workspace/monitors.json (workspace'ga bog'liq)."""
 import datetime as dt
 import os
 import subprocess
@@ -10,7 +10,14 @@ import uuid
 
 import json
 
+try:
+    import fcntl
+except ImportError:                      # Windows: fon jarayoni yo'q, bitta nusxa ishlaydi
+    fcntl = None
+
+from . import integrations, redact, telegram
 from .storage.atomic import atomic_write_json
+from .storage.lock import WorkspaceLock
 
 _FIELDS = ((0, 59), (0, 23), (1, 31), (1, 12), (0, 6))
 _NAMES = {3: {m: i + 1 for i, m in enumerate("jan feb mar apr may jun jul aug sep oct nov dec".split())},
@@ -108,7 +115,7 @@ def read_json(path, default):
 class MonitorStore:
     def __init__(self, ws_root):
         self.path = os.path.join(ws_root, "monitors.json")
-        self.lock = threading.RLock()
+        self.lock = WorkspaceLock(os.path.join(ws_root, ".monitors.lock"))        # ilova va fon jarayoni bir vaqtda yozishi mumkin
 
     def list(self):
         with self.lock:
@@ -131,17 +138,20 @@ class MonitorStore:
                 raise KeyError(mid)
             rec = {"id": cur["id"] if cur else uuid.uuid4().hex[:12], "name": (data.get("name") or "").strip() or "Monitor", "collection_id": data["collection_id"],
                    "folder": data.get("folder") or None, "env_name": data.get("env_name") or "", "cron": data["cron"].strip(), "enabled": bool(data.get("enabled", True)),
-                   "notify": bool(data.get("notify", True)), "last": (cur or {}).get("last")}
+                   "notify": bool(data.get("notify", True)), "telegram": bool(data.get("telegram", False)), "strict": bool(data.get("strict", False)),
+                   "alerted": bool((cur or {}).get("alerted")), "last": (cur or {}).get("last")}
             items = [rec if m["id"] == rec["id"] else m for m in items] if cur else items + [rec]
             self._save(items)
             return rec
 
-    def set_last(self, mid, last):
+    def set_last(self, mid, last, alerted=None):
         with self.lock:
             items = self.list()
             for m in items:
                 if m["id"] == mid:
                     m["last"] = last
+                    if alerted is not None:
+                        m["alerted"] = alerted
             self._save(items)
 
     def remove(self, mid):
@@ -152,6 +162,39 @@ class MonitorStore:
             return len(items) != len(self.list())
 
 
+def failed_steps(results, strict, limit=5):
+    """Xabar uchun yiqilgan so'rovlar: nom, status va yiqilgan testlar. URL, sarlavha va javob matni ataylab kirmaydi."""
+    from .cli import is_failure
+    out = []
+    for r in results:
+        bad = [t for t in r["tests"] if not t["passed"]]
+        if is_failure({**r, "test_fail": len(bad)}, strict):
+            why = "ulanib bo'lmadi" if r["status"] == "ERR" else f"HTTP {r['status']}"
+            out.append(f"• {r['method']} {r['name']}: {why}" + (f", test: {', '.join(t['name'] for t in bad[:3])}" if bad else ""))
+    return out[:limit] + ([f"… yana {len(out) - limit} ta"] if len(out) > limit else [])
+
+
+def telegram_alert(ws, mon, last, steps):
+    """Holat O'ZGARGANDA xabar beradi: ishlamay qolganda bir marta, tiklanganda bir marta. Qaytaradi: (alerted, xato matni | None).
+
+    Yuborib bo'lmasa `alerted` eskicha qoladi, shuning uchun keyingi yurishda yana uriniladi."""
+    was = bool(mon.get("alerted"))
+    cfg = integrations.load(ws.root)["telegram"]
+    if not (mon.get("telegram") and cfg["enabled"]) or last["ok"] != was:
+        return was, None
+    when = dt.datetime.fromtimestamp(last["at"]).strftime("%d.%m.%Y %H:%M")
+    if last["ok"]:
+        msg = f"✅ {mon['name']}: qayta ishlayapti\n{when} · {last['total']} ta so'rov, xato yo'q"
+    else:
+        msg = f"🔴 {mon['name']}: xato\n{when}" + (f" · {last['failures']} / {last['total']} so'rov muvaffaqiyatsiz" if last["total"] else "")
+        msg += "".join("\n" + x for x in steps) + (f"\n{last['error']}" if last["error"] else "")
+    try:
+        telegram.send(cfg, redact.text(msg, redact.known_secrets(ws)))
+        return not last["ok"], None
+    except telegram.TelegramError as e:
+        return was, str(e)
+
+
 def execute(app, mon, now=None):
     """Monitorni bir marta yurgizadi (bloklaydi). Qaytaradi: last-natija lug'ati."""
     from .core.planner import build_plan
@@ -159,6 +202,7 @@ def execute(app, mon, now=None):
     ws, mgr, runs = ext["workspace"], ext["run_manager"], ext["runs"]
     started = time.time()
     last = {"at": started, "run_id": None, "ok": False, "failures": 0, "total": 0, "error": None}
+    strict, steps = bool(mon.get("strict")), []
     try:
         col = ws.get_collection(mon["collection_id"])
         if not col:
@@ -175,22 +219,85 @@ def execute(app, mon, now=None):
         run.thread.join(timeout=5)
         from .cli import summarize
         full = runs.get(run.id)
-        sm = summarize(full, False)
+        sm = summarize(full, strict)
+        steps = failed_steps(full["results"], strict)
         last.update(failures=sm["failures"], total=sm["requests"], error=(full.get("summary") or {}).get("error"))
         last["ok"] = not sm["failures"] and not last["error"]
     except Exception as e:      # noqa: BLE001 — monitor hech qachon scheduler'ni yiqitmasin
         last["error"] = str(e) or e.__class__.__name__
     last["duration"] = round(time.time() - started, 2)
-    ext["monitors"].set_last(mon["id"], last)
+    cur = ext["monitors"].get(mon["id"]) or mon                       # run davomida tahrirlangan bo'lishi mumkin
+    try:
+        alerted, last["telegram_error"] = telegram_alert(ws, cur, last, steps)
+    except Exception as e:      # noqa: BLE001
+        alerted, last["telegram_error"] = bool(cur.get("alerted")), e.__class__.__name__
+    ext["monitors"].set_last(mon["id"], last, alerted)
     if not last["ok"] and mon.get("notify", True):
         notify(f"API Runner: {mon['name']} xato", last["error"] or f"{last['failures']} ta so'rov muvaffaqiyatsiz")
     return last
 
 
+class SchedulerLease:
+    """Bir workspace monitorlarini bir vaqtda faqat bitta jarayon yurgizadi (ilova yoki fon xizmati): `.monitor.lock` ustidagi flock.
+    Egasi yopilsa yoki yiqilsa, OS qulfni o'zi bo'shatadi va ikkinchisi davom etadi."""
+    NAME = ".monitor.lock"
+
+    def __init__(self, mode):
+        self.mode, self.root, self._fd = mode, None, None
+
+    def acquire(self, ws_root):
+        if fcntl is None or (self._fd is not None and self.root == ws_root and self._same_file()):
+            return True
+        self.release()
+        fd = os.open(os.path.join(ws_root, self.NAME), os.O_CREAT | os.O_RDWR, 0o600)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            os.close(fd)
+            return False
+        os.ftruncate(fd, 0)
+        os.write(fd, json.dumps({"pid": os.getpid(), "mode": self.mode, "started": time.time()}).encode())
+        self.root, self._fd = ws_root, fd
+        return True
+
+    def _same_file(self):
+        """Zaxiradan tiklashda papka almashtiriladi: eski fayldagi qulf endi hech kimni to'smaydi."""
+        try:
+            return os.path.samestat(os.fstat(self._fd), os.stat(os.path.join(self.root, self.NAME)))
+        except OSError:
+            return False
+
+    def release(self):
+        if self._fd is not None:
+            os.close(self._fd)                       # flock deskriptor bilan birga bo'shaydi
+            self.root = self._fd = None
+
+
+def lease_holder(ws_root):
+    """Monitorlarni hozir kim yurgizyapti: {pid, mode, started} yoki None (hech kim)."""
+    if fcntl is None:
+        return None
+    try:
+        fd = os.open(os.path.join(ws_root, SchedulerLease.NAME), os.O_RDWR)
+    except OSError:
+        return None
+    try:
+        fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        return None
+    except OSError:
+        try:
+            return json.loads(os.read(fd, 1000) or b"{}")
+        except ValueError:
+            return {}
+    finally:
+        os.close(fd)
+
+
 class Scheduler:
     """Har ~15 s da joriy daqiqani tekshiradi; har monitor bir daqiqada bir martadan ko'p yurmaydi, yurayotgani qayta boshlanmaydi."""
-    def __init__(self, app, interval=15):
+    def __init__(self, app, interval=15, mode="app"):
         self.app, self.interval = app, interval
+        self.lease = SchedulerLease(mode)
         self.stop_ev = threading.Event()
         self.fired = {}
         self.busy = set()
@@ -205,16 +312,19 @@ class Scheduler:
 
     def _loop(self):
         while not self.stop_ev.wait(self.interval):
-            self.tick()
+            try:
+                self.tick()
+            except Exception as e:      # noqa: BLE001 — vaqtinchalik disk xatosi scheduler oqimini o'ldirmasin
+                print(f"Monitor scheduler xatosi: {e}", file=sys.stderr)
 
     def tick(self, now=None):
         now = (now or dt.datetime.now()).replace(second=0, microsecond=0)
         store = self.app.extensions.get("monitors")
-        if not store:
+        if not store or not self.lease.acquire(self.app.extensions["workspace"].root):
             return []
         started = []
         for mon in store.list():
-            if not mon.get("enabled") or mon["id"] in self.busy or self.fired.get(mon["id"]) == now:
+            if not mon.get("enabled") or mon["id"] in self.busy or self.fired.get(mon["id"]) == now or self._ran_at(mon, now):
                 continue
             try:
                 if not matches(parse_cron(mon["cron"]), now):
@@ -226,6 +336,12 @@ class Scheduler:
             started.append(mon["id"])
             threading.Thread(target=self._go, args=(mon,), daemon=True).start()
         return started
+
+    @staticmethod
+    def _ran_at(mon, now):
+        """Shu daqiqada boshqa jarayon (oldingi qulf egasi) allaqachon yurgizganmi."""
+        at = (mon.get("last") or {}).get("at")
+        return bool(at) and dt.datetime.fromtimestamp(at).replace(second=0, microsecond=0) == now
 
     def _go(self, mon):
         try:

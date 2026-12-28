@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { get, post, put } from '../api/client'
-import { askConfirm, fmtBytes, importOpen, showToast, wsExportOpen } from '../lib/ui'
+import { settingsSection, askConfirm, fmtBytes, importOpen, showToast, wsExportOpen } from '../lib/ui'
 import { downloadFrom } from '../lib/exporter'
 import { useWorkspace } from '../stores/workspace'
+import { useTree } from '../stores/tree'
+import { sessionSkipHosts } from '../lib/envkind'
 import SettingsForm from './SettingsForm.vue'
+import IntegrationsSettings from './IntegrationsSettings.vue'
 import { dense, layout } from '../lib/view'
 import Icon from './Icon.vue'
 import StateBlock from './StateBlock.vue'
@@ -53,14 +56,31 @@ async function restore(b: Backup) {
   } catch (e: any) { showToast(e.message, 'error'); busy.value = false }
 }
 const fmt = (t: number | null) => (t ? new Date(t * 1000).toLocaleString() : '—')
-const ws = useWorkspace()
-const sf = ref({ hosts: ws.safety.test_hosts.join('\n'), host_confirm: ws.safety.host_confirm, dev_runner_writes: ws.safety.dev_runner_writes }), sfSaved = ref(false)
-async function saveSafetyNow() {
-  try {
-    await ws.saveSafety({ test_hosts: sf.value.hosts.split(/[\n,]+/).map(x => x.trim()).filter(Boolean), host_confirm: sf.value.host_confirm, dev_runner_writes: sf.value.dev_runner_writes })
-    sf.value.hosts = ws.safety.test_hosts.join('\n'); sfSaved.value = true
-  } catch (e: any) { showToast(e.message, 'error') }
+const ws = useWorkspace(), tree = useTree()
+const sf = ref({ hosts: ws.safety.test_hosts.join('\n'), prod: ws.safety.prod_hosts.join('\n'), single_confirm: ws.safety.single_confirm, dev_runner_writes: ws.safety.dev_runner_writes }), sfSaved = ref(false)
+const lines = (t: string) => t.split(/[\n,]+/).map(x => x.trim()).filter(Boolean)
+// Saqlashlar ketma-ket (navbat) bajariladi va server javobi matn maydonlarini faqat orada yangi tahrir bo'lmasa qayta yozadi — aks holda tez-tez o'zgartirishda yozilgan qiymat yo'qolardi.
+let sfChain: Promise<void> = Promise.resolve()
+function saveSafetyNow(extra: Partial<typeof ws.safety> = {}) {
+  const sent = { hosts: sf.value.hosts, prod: sf.value.prod }
+  const payload = { ...ws.safety, test_hosts: lines(sf.value.hosts), prod_hosts: lines(sf.value.prod), single_confirm: sf.value.single_confirm, dev_runner_writes: sf.value.dev_runner_writes, ...extra }
+  sfChain = sfChain.then(async () => {
+    try {
+      await ws.saveSafety({ ...payload, skip_hosts: extra.skip_hosts ?? ws.safety.skip_hosts })
+      // Har maydon alohida: javob kelguncha yozilayotgan (hali `change` bermagan) matn ham saqlanib qolsin
+      if (sf.value.hosts === sent.hosts) sf.value.hosts = ws.safety.test_hosts.join('\n')
+      if (sf.value.prod === sent.prod) sf.value.prod = ws.safety.prod_hosts.join('\n')
+      sfSaved.value = true
+    } catch (e: any) { showToast(e.message, 'error') }
+  })
+  return sfChain
 }
+const unskip = (h: string) => saveSafetyNow({ skip_hosts: ws.safety.skip_hosts.filter(x => x !== h) })
+const clearSession = () => { sessionSkipHosts.clear() }
+const offerNodes = computed(() => Object.entries(ws.authOffers.nodes).filter(([, v]) => v.off || v.kept.length))
+async function setOfferMode(mode: 'toast' | 'dialog') { await ws.saveAuthOffers({ ...ws.authOffers, mode }) }
+async function resetOffer(key: string) { const nodes = { ...ws.authOffers.nodes }; delete nodes[key]; await ws.saveAuthOffers({ ...ws.authOffers, nodes }) }
+const offerLabel = (key: string) => { const [cid, id] = key.split(':'); return (id ? tree.findItem(cid, id)?.name : tree.cols[cid]?.info?.name) ?? key }
 
 const lim = ref({ ...ws.scripts.limits })
 const limDirty = ref(false)
@@ -76,10 +96,11 @@ const gsSaved = ref(false)
 let gsTimer: ReturnType<typeof setTimeout> | undefined
 async function saveGlobal() { try { await ws.saveSettings(gs.value); gsDirty.value = false; gsSaved.value = true } catch (e: any) { showToast(e.message, 'error') } }
 function queueGlobal() { gsDirty.value = true; gsSaved.value = false; clearTimeout(gsTimer); gsTimer = setTimeout(saveGlobal, 500) }
-const NAV = [['s-view', "Ko'rinish"], ['s-request', "So'rov"], ['s-safety', 'Xavfsizlik'], ['s-workspace', 'Workspace papkasi'], ['s-scripts', 'Skriptlar'], ['s-files', 'Fayllar'], ['s-data', "Ma'lumotlar"], ['s-io', 'Import / Eksport'], ['s-backups', 'Zaxiralar']] as const
+const NAV = [['s-view', "Ko'rinish"], ['s-request', "So'rov"], ['s-safety', 'Xavfsizlik'], ['s-workspace', 'Workspace papkasi'], ['s-scripts', 'Skriptlar'], ['s-integrations', 'AI va integratsiyalar'], ['s-files', 'Fayllar'], ['s-data', "Ma'lumotlar"], ['s-io', 'Import / Eksport'], ['s-backups', 'Zaxiralar']] as const
 const sec = ref<string>('s-view'), mainEl = ref<HTMLElement>()
-function go(id: string) { sec.value = id; mainEl.value?.querySelector('#' + id)?.scrollIntoView({ block: 'start', behavior: 'smooth' }) }
+function go(id: string) { sec.value = id === 's-telegram' ? 's-integrations' : id; mainEl.value?.querySelector('#' + id)?.scrollIntoView({ block: 'start', behavior: 'smooth' }) }
 onMounted(load)
+watch(settingsSection, async id => { if (!id) return; await nextTick(); go(id); settingsSection.value = '' }, { immediate: true, flush: 'post' })
 </script>
 
 <template>
@@ -104,12 +125,25 @@ onMounted(load)
     <p class="muted">Barcha so'rovlar uchun sukut; har bir so'rov o'z Sozlamalar tabida qayta belgilashi mumkin.</p>
     <SettingsForm :model="gs" prefix="gset" @change="queueGlobal" />
     <p class="saved-note" role="status" data-testid="gset-saved"><template v-if="gsDirty">Saqlanmoqda…</template><template v-else-if="gsSaved">✓ Saqlandi</template><template v-else>O'zgarishlar avtomatik saqlanadi</template></p>
-    <h4 id="s-safety">Xavfsizlik (Runner va yuborish)</h4>
-    <p class="muted" style="max-width:720px">Himoya so'rovning <b>o'ziga</b> qaraydi: Runner sukut bo'yicha faqat GET/HEAD/OPTIONS ni belgilaydi; POST/PUT/PATCH/DELETE tanlansa har doim tasdiq dialogi chiqadi. <code>localhost</code>, <code>127.0.0.1</code>, <code>*.local</code>, <code>*.test</code> va quyidagi ro'yxat «test/dev host» hisoblanadi; boshqa har qanday host (hujjat.uz, api.… ) xavfli.</p>
+    <h4 id="s-safety">Xavfsizlik va ogohlantirishlar</h4>
+    <p class="muted" style="max-width:720px"><b>Runner/Batch:</b> sukut bo'yicha faqat GET/HEAD/OPTIONS belgilanadi; POST/PUT/PATCH/DELETE tanlansa har doim RunGuard chiqadi. <code>localhost</code>, <code>127.0.0.1</code>, <code>*.local</code>, <code>*.test</code> va quyidagi ro'yxat «test/dev host» hisoblanadi; boshqa har qanday host xavfli.</p>
     <label class="bf" style="max-width:520px"><span class="bl">Test/dev host'lar (har qatorda bittadan; <code>*.staging.company.uz</code> ham mumkin)</span>
-      <textarea v-model="sf.hosts" rows="4" spellcheck="false" data-testid="safety-hosts" aria-label="Test host'lar" @change="saveSafetyNow" /></label>
-    <label style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" v-model="sf.host_confirm" data-testid="safety-host-confirm" @change="saveSafetyNow"> Yozuvchi so'rovni test/dev bo'lmagan host'ga yuborishda tasdiq so'rash (muhit sozlamasiga qo'shimcha)</label>
-    <label style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" v-model="sf.dev_runner_writes" data-testid="safety-dev-writes" @change="saveSafetyNow"> Dev/Test muhitda Runner hamma metodlarni belgilangan holda ochsin (tasdiq dialogi baribir chiqadi)</label>
+      <textarea v-model="sf.hosts" rows="3" spellcheck="false" data-testid="safety-hosts" aria-label="Test host'lar" @change="saveSafetyNow()" /></label>
+    <label style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" v-model="sf.dev_runner_writes" data-testid="safety-dev-writes" @change="saveSafetyNow()"> Dev/Test muhitda Runner hamma metodlarni belgilangan holda ochsin (RunGuard baribir chiqadi)</label>
+    <h5 style="margin:14px 0 4px">Yagona so'rov</h5>
+    <label style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" v-model="sf.single_confirm" data-testid="safety-single-confirm" @change="saveSafetyNow()"> <span>DELETE yuborishdan oldin tasdiq so'rash <span class="muted">(sukut: o'chiq; faqat Prod muhit yoki quyidagi «prod» host'lar uchun; POST/PUT/PATCH so'ralmaydi)</span></span></label>
+    <label class="bf" style="max-width:520px"><span class="bl">«Prod» host'lar (tasdiq uchun)</span>
+      <textarea v-model="sf.prod" rows="2" spellcheck="false" data-testid="safety-prod-hosts" aria-label="Prod host'lar" @change="saveSafetyNow()" /></label>
+    <div v-if="ws.safety.skip_hosts.length || sessionSkipHosts.size" data-testid="safety-skips" style="margin:8px 0">
+      <span class="muted">«Boshqa so'ramaslik» tanlangan:</span>
+      <span v-for="h in ws.safety.skip_hosts" :key="h" class="badge" style="margin:2px 4px" data-testid="safety-skip-host">{{ h }} <button class="ib" :aria-label="`${h} uchun qayta so'rashni yoqish`" data-testid="safety-skip-undo" @click="unskip(h)">×</button></span>
+      <span v-if="sessionSkipHosts.size" class="badge" style="margin:2px 4px" data-testid="safety-session-skip">shu sessiyada <button class="ib" aria-label="Sessiya tanlovini bekor qilish" data-testid="safety-session-undo" @click="clearSession">×</button></span>
+    </div>
+    <h5 style="margin:14px 0 4px">Papka auth'i: «Meros'ga o'tkazish» taklifi</h5>
+    <p class="muted" style="margin:0 0 6px;max-width:720px">Papka/collection auth'i o'zgarganda, o'z auth'i aynan eski yoki yangi bilan bir xil bo'lgan so'rovlar bo'lsa ko'rsatiladi.</p>
+    <label style="margin-right:12px"><input type="radio" name="offer-mode" :checked="ws.authOffers.mode === 'toast'" data-testid="offer-mode-toast" @change="setOfferMode('toast')"> Yengil xabar (toast, 8 s) — sukut</label>
+    <label><input type="radio" name="offer-mode" :checked="ws.authOffers.mode === 'dialog'" data-testid="offer-mode-dialog" @change="setOfferMode('dialog')"> Dialog</label>
+    <div v-if="offerNodes.length" data-testid="offer-memory" style="margin:8px 0"><div v-for="[k, v] in offerNodes" :key="k" data-testid="offer-memory-row" class="muted">«{{ offerLabel(k) }}»: {{ v.off ? "boshqa so'ralmaydi" : '' }}{{ v.off && v.kept.length ? ' · ' : '' }}{{ v.kept.length ? `${v.kept.length} ta so'rov o'z auth'ida qoldirilgan` : '' }} <button class="sm" data-testid="offer-reset" @click="resetOffer(k)">Qaytarish</button></div></div>
     <p class="saved-note" role="status" data-testid="safety-saved"><template v-if="sfSaved">✓ Saqlandi</template><template v-else>O'zgarishlar avtomatik saqlanadi.</template></p>
     <h4 id="s-workspace">Workspace papkasi</h4>
     <p class="muted" style="max-width:720px">Joriy ma'lumotlar papkasi: <code data-testid="ws-dir-current">{{ dsk?.workspace_dir }}</code></p>
@@ -131,6 +165,7 @@ onMounted(load)
     </tbody></table>
     <p class="muted" style="font-size:var(--fs-sm)">Chegaradan oshgan skript to'xtatiladi, xato Testlar tabida va Console'da ko'rinadi; so'rov baribir yuboriladi. Sukut: {{ ws.scripts.defaults.timeout_ms }} ms · {{ ws.scripts.defaults.memory_mb }} MB · {{ ws.scripts.defaults.max_requests }} so'rov.</p>
     <p style="display:flex;gap:10px;align-items:center"><button data-testid="script-limits-reset" @click="resetLimits">Sukutga qaytarish</button><span class="saved-note" role="status" data-testid="limits-saved"><template v-if="limDirty">Saqlanmoqda…</template><template v-else-if="limSaved">✓ Saqlandi</template><template v-else>Avtomatik saqlanadi</template></span></p>
+    <IntegrationsSettings />
     <h4 id="s-files">Fayllar</h4>
     <p class="muted">So'rovlarga biriktirilgan fayllar workspace ichida (<code>workspace/files</code>) saqlanadi — saqlangan so'rov keyin ham ishlaydi. Hech narsa havola qilmayotgan fayllarni shu yerda tozalash mumkin (yangi yuklanganlar 1 soat tegilmaydi).</p>
     <p data-testid="files-usage" v-if="fstat">Jami: <b data-testid="files-count">{{ fstat.count }}</b> ta, {{ fmtBytes(fstat.size) }} · ishlatilmayotgani: <b data-testid="files-unused">{{ fstat.unused_count }}</b> ta ({{ fmtBytes(fstat.unused_size) }})

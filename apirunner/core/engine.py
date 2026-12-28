@@ -78,6 +78,9 @@ def _build_kwargs(spec, ctx, opened):
     for item in spec.get("headers") or []:
         n = (item.get("name") or "").strip()
         if n:
+            # katta-kichik harf farqsiz: qo'lda yozilgan header (masalan "authorization") Auth'dan kelganini almashtiradi, ikki marta ketmaydi
+            for k in [k for k in headers if k.lower() == n.lower()]:
+                del headers[k]
             headers[n] = replace_variables(item.get("value", ""), v)
 
     params, file_params = {}, {}
