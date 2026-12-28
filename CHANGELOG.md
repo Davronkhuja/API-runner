@@ -12,6 +12,8 @@ Uchala imkoniyat **sukut bo'yicha o'chiq**: siz yoqmaguningizcha hech qayerga ul
 - Monitorda **«HTTP 4xx/5xx javob ham xato»** belgisi: yangi monitorlarda yoqilgan, eskilari avvalgidek ishlaydi.
 ### Changed
 - Run tarixi chegarasi har tur uchun alohida: tez-tez ishlaydigan monitor Runner natijalarini siqib chiqarmaydi.
+### Fixed
+- Sozlamalar → Xavfsizlik: belgi saqlanayotgan paytda host maydoniga yozilayotgan matn server javobi kelganda o'chib ketishi mumkin edi.
 ### Security
 - AI va MCP'ga ketadigan matnda tokenlar, parollar, maxfiy o'zgaruvchilar `***` bilan yashiriladi. Kalitlar `workspace/integrations.json` da (faqat egasi o'qiydi, 0600), API javobida va workspace zip eksportida chiqmaydi. Batafsil: `docs/security-review.md`, `docs/adr/0012-ai-mcp-background-monitor.md`.
 
