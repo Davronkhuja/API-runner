@@ -3,7 +3,7 @@ import concurrent.futures
 import threading
 import time
 
-from .engine import ExecContext, execute
+from .engine import ExecContext, TransportPool, execute
 from .scripted import Services, run_item
 
 
@@ -16,6 +16,8 @@ def run_batch(config, emit, stop_event, allowed_file_roots=(), allowed_files=fro
     delay = float(config.get("delay", 0) or 0)
     concurrency = max(1, min(10, int(config.get("concurrency", 1) or 1)))
     retry_count = max(0, min(5, int(config.get("retry_count", 0) or 0)))
+    retry_unsafe = bool(config.get("retry_unsafe"))
+    pool_conn = TransportPool()
     env_vars = config.get("env_vars") or {}
     rows = [{**env_vars, **row} for row in rows]
     total = len(rows)
@@ -30,9 +32,9 @@ def run_batch(config, emit, stop_event, allowed_file_roots=(), allowed_files=fro
         if scripts and (scripts.get("prerequest") or scripts.get("test")):
             res = run_item({**config, "env_vars": row}, services, scripts=scripts, ref=config.get("ref"), row=data_rows[index - 1],
                            info={"iteration": index - 1, "iterationCount": total, "requestName": config.get("request_name", "")},
-                           ctx_kwargs={"retry_count": retry_count, "stop": stop_event.is_set})
+                           ctx_kwargs={"retry_count": retry_count, "retry_unsafe": retry_unsafe, "stop": stop_event.is_set, "pool": pool_conn})
         else:
-            ctx = ExecContext(variables=row, retry_count=retry_count, stop=stop_event.is_set,
+            ctx = ExecContext(variables=row, retry_count=retry_count, retry_unsafe=retry_unsafe, stop=stop_event.is_set, pool=pool_conn,
                               allowed_file_roots=allowed_file_roots, allowed_files=allowed_files, cookies=cookies)
             res = execute(config, ctx)
         with lock:
@@ -43,6 +45,23 @@ def run_batch(config, emit, stop_event, allowed_file_roots=(), allowed_files=fro
             times.append(res["time"])
         return res
 
+    try:
+        _loop(rows, one, emit, stop_event, concurrency, delay)
+    finally:
+        pool_conn.close()
+
+    emit("done", {
+        "total": total, "completed": counts["completed"],
+        "successful": counts["successful"], "failed": counts["failed"],
+        "min_time": min(times) if times else 0,
+        "max_time": max(times) if times else 0,
+        "avg_time": sum(times) / len(times) if times else 0,
+        "stopped": stop_event.is_set(),
+    })
+
+
+def _loop(rows, one, emit, stop_event, concurrency, delay):
+    total = len(rows)
     if concurrency > 1:
         with concurrent.futures.ThreadPoolExecutor(max_workers=concurrency) as pool:
             futures = [pool.submit(one, row, i) for i, row in enumerate(rows, start=1)]
@@ -62,12 +81,3 @@ def run_batch(config, emit, stop_event, allowed_file_roots=(), allowed_files=fro
                 end = time.monotonic() + delay
                 while time.monotonic() < end and not stop_event.is_set():
                     time.sleep(min(0.1, max(0.0, end - time.monotonic())))
-
-    emit("done", {
-        "total": total, "completed": counts["completed"],
-        "successful": counts["successful"], "failed": counts["failed"],
-        "min_time": min(times) if times else 0,
-        "max_time": max(times) if times else 0,
-        "avg_time": sum(times) / len(times) if times else 0,
-        "stopped": stop_event.is_set(),
-    })

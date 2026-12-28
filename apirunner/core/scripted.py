@@ -275,11 +275,11 @@ def postman_request_to_spec(req, settings):
 class EngineHost:
     """pm.sendRequest va cookie jar: asosiy engine orqali (proxy, SSL, cookie jar, fayl siyosati bilan)."""
 
-    def __init__(self, services, variables, settings):
-        self.sv, self.vars, self.settings = services, variables, settings or {}
+    def __init__(self, services, variables, settings, cancel=None):
+        self.sv, self.vars, self.settings, self.cancel = services, variables, settings or {}, cancel
 
     def send(self, req):
-        ctx = ExecContext(variables=self.vars, cookies=self.sv.cookies, allowed_file_roots=self.sv.allowed_file_roots, allowed_files=self.sv.allowed_files, keep_text=True)
+        ctx = ExecContext(variables=self.vars, cookies=self.sv.cookies, allowed_file_roots=self.sv.allowed_file_roots, allowed_files=self.sv.allowed_files, keep_text=True, cancel=self.cancel)
         r = execute(postman_request_to_spec(req, self.settings), ctx)
         if r["status"] == "ERROR":
             return {"error": {"message": str(r["response"])}}
@@ -319,7 +319,7 @@ def run_item(spec, services, scripts=None, ref=None, row=None, info=None, ctx_kw
     """
     scripts = scripts or {}
     pre, post = [_src(x, "prerequest") for x in scripts.get("prerequest") or []], [_src(x, "test") for x in scripts.get("test") or []]
-    kw = dict(ctx_kwargs or {})                 # retry_count, retry_pause, stop (batch)
+    kw = dict(ctx_kwargs or {})                 # retry_count, retry_unsafe, retry_pause, stop, cancel, pool
     spec = {k: v for k, v in spec.items() if k not in ("scripts", "ref", "scripts_info")}
 
     def make_ctx(variables, keep_text=False):
@@ -347,7 +347,7 @@ def run_item(spec, services, scripts=None, ref=None, row=None, info=None, ctx_kw
     scopes, env_id, env_name, active_env = load_scopes(ws, ref, row)
     before = json.loads(json.dumps(scopes))
     info = dict(info or {})
-    host = EngineHost(services, merged(scopes), settings)
+    host = EngineHost(services, merged(scopes), settings, kw.get("cancel"))
     view = request_view(spec)
     session = ScriptSession(scopes, view, {**info, "eventName": "prerequest"}, limits, host, active_env, env_name)
 

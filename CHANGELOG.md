@@ -2,6 +2,26 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/). Versiyalash: SemVer (bosqich tugashi = MINOR, bosqich ichidagi funksiya/tuzatish = PATCH). Yagona manba: `apirunner/__init__.py`.
 
+## [3.0.4] — 2026-12-28 — Fix: so'rov yuborish aniqligi, bekor qilish, maxfiylik va run hajmi
+### Fixed
+- **Takroriy parametrlar yo'qolardi:** `?id=1&id=2` yuborilganda serverga faqat `id=2` borardi. Endi hammasi, yozilgan tartibda ketadi (Hawk va AWS SigV4 imzosi ham aynan shu URL bo'yicha hisoblanadi).
+- **GET so'rovining body'si jim tashlab yuborilardi.** Endi body kiritilgan bo'lsa har qanday metodda yuboriladi (Postman kabi, masalan Elasticsearch `_search`). Body kerak bo'lmasa — Body tabida «none».
+- **Retry dublikat yozuv yaratishi mumkin edi.** Endi faqat vaqtinchalik xatoda (tarmoq, 429, 5xx) va sukut bo'yicha faqat GET/HEAD/OPTIONS takrorlanadi. Retry > 0 bo'lganda «POST/PUT/PATCH/DELETE'ni ham takrorlash» belgisi chiqadi (sukut: o'chiq).
+- **`pm.response.to.have.jsonSchema` bajarilmasdan «o'tdi» bo'lardi.** Endi haqiqiy tekshiruv (ajv 6: draft-04/06/07); `pm.expect(obj).to.have.jsonSchema()`, `require('ajv')` va `tv4` ham ishlaydi. Qo'llanmaydigan draft (2019-09, 2020-12) testni yiqitadi, jim o'tkazmaydi.
+- **Xavfsizlik sozlamalarida yozilgan matn yo'qolishi mumkin edi:** «Test host'lar» saqlanayotganda «Prod host'lar»ga (yoki aksincha) yozila boshlasa, server javobi yangi matnni o'chirardi. Endi javob faqat o'zgarmagan maydonni yangilaydi.
+### Added
+- **«Bekor qilish» tugmasi:** yakka so'rov 0,4 soniyadan uzoq davom etsa chiqadi, ulanish darhol uziladi. Bekor qilingan so'rov tarixga yozilmaydi.
+- **Timeout sozlamasi:** Sozlamalar → So'rov (global) va so'rovning Sozlamalar tabi; sukut 30 s, `0` — cheklanmagan. So'rovning o'z timeout'i Runner/Batch'da ham ustun (u yerda `0` — 600 s).
+- **CI:** har PR'da GitHub Actions — frontend, backend, e2e (Linux) va vizual regressiya (macOS).
+### Security
+- **Tarixda token va parollar yashiriladi:** Authorization, maxfiy header/parametrlar, auth sozlamalari va URL'dagi login. `{{o'zgaruvchi}}` havolalari qoladi. Tarixdan ochilganda qiymat saqlangan so'rovdan tiklanadi, topilmasa ogohlantiriladi. Faqat yangi yozuvlarga tegishli: eskilari o'zgartirilmaydi (kerak bo'lsa «Tozalash…»). So'rov body'si va saqlangan javoblar yashirilmaydi.
+- `state.db` `0600`, zaxira papkalari `0700`: kompyuterdagi boshqa foydalanuvchilar o'qiy olmaydi.
+### Changed
+- **Run xotira va disk hajmi:** Runner javob matnlari xotirada ushlanmaydi (kengaytirilganda bazadan o'qiladi), Batch hodisalari 16 MB bilan cheklangan. Diskda bitta run matnlari 50 MB, hamma run'lar 300 MB gacha: oshsa eng eski run'larning faqat javob **matni** tozalanadi, natijalari (status, vaqt, testlar) qoladi. Zaxiradagi baza nusxasi bo'sh joysiz (`VACUUM INTO`).
+- **Runner/Batch GET so'rovlari ulanishni qayta ishlatadi** (har so'rovga yangi TCP/TLS ochilmaydi); yozuvchi so'rovlar avvalgidek alohida ulanishda.
+- Testlar tashqi tarmoqqa chiqa olmaydi (Python va brauzer darajasida blok); haqiqiy domenlarga so'rov yuborgan test soxta manzillarga o'tkazildi.
+- Testlar: `tests/test_safe_fixes.py`, `tests/e2e/test_safe_fixes_ui.py`, `tests/test_scripting.py` (JSON Schema).
+
 ## [3.0.3] — 2026-12-25 — Fix: qo'lda yozilgan Authorization header va Basic Auth
 ### Fixed
 - **Authorization ikki marta yuborilardi:** Headers'da `authorization` (kichik harf bilan) va Auth tabi birga bo'lsa, so'rovga ikkala sarlavha ketardi. Endi header nomlari katta-kichik harf farqsiz solishtiriladi va **qo'lda yozilgan header ustun** (Postman kabi): Auth bu holda yuborilmaydi.

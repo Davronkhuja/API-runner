@@ -2,8 +2,11 @@
 export interface ReqSettings {
   follow_redirects?: boolean; max_redirects?: number; http2?: boolean; ssl_verify?: boolean
   proxy?: string; cert?: string; cert_key?: string; ca_bundle?: string; use_cookies?: boolean
+  /** soniya; 0 — cheklanmagan; berilmagan — DEFAULT_TIMEOUT */
+  timeout?: number
 }
-export const SETTING_KEYS: (keyof ReqSettings)[] = ['follow_redirects', 'max_redirects', 'http2', 'ssl_verify', 'proxy', 'cert', 'cert_key', 'ca_bundle', 'use_cookies']
+export const SETTING_KEYS: (keyof ReqSettings)[] = ['follow_redirects', 'max_redirects', 'http2', 'ssl_verify', 'proxy', 'cert', 'cert_key', 'ca_bundle', 'use_cookies', 'timeout']
+export const DEFAULT_TIMEOUT = 30
 
 const present = (v: unknown) => v !== undefined && v !== null && v !== '' && !(typeof v === 'number' && Number.isNaN(v))
 export function cleanSettings(s: ReqSettings | undefined | null): ReqSettings {

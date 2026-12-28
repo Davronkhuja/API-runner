@@ -26,7 +26,7 @@ export const useRunner = defineStore('runner', () => {
     let upd = () => {}
     const handle = await startRun(plan, {
       start: d => { run!.planned = d.planned },
-      step: s => { run!.steps.push(s); if (s.scripts) logScripts(s.scripts, { tabId, ref: s.ref }); upd() },
+      step: s => { run!.steps.push({ ...s, dbId: s.result_id }); if (s.scripts) logScripts(s.scripts, { tabId, ref: s.ref }); upd() },
       note: m => run!.notes.push(m),
       done: d => { run!.status = d.status; if (d.error) pushLog({ level: 'error', text: d.error, tabId }); run!.summary = d; upd(); applyScriptResult({ available: true, tests: [], console: [], errors: [], changed: ['environment', 'globals', 'collection'] } as any, { tabId }).catch(() => {}) },
       lost: () => { if (run!.status === 'running') { run!.status = 'error'; run!.notes.push("Oqim uzildi — natijalar tarixda saqlangan"); upd() } },

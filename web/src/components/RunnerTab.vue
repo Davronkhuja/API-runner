@@ -128,9 +128,17 @@ const title = computed(() => `${scopeName.value} — ${run.value ? 'run #' + run
 const expanded = ref<Set<string>>(new Set())
 const bodies = ref<Record<string, string>>({})
 const keyOf = (r: any) => `${r.iter}:${r.seq}`
+async function storedBody(id: number) {
+  const x = await getResult(id).catch(() => null)
+  return x?.body ?? (x?.body_truncated ? "Javob matni saqlanmagan (hajm chegarasidan oshgan)" : '')
+}
 async function toggle(r: any) {
   const k = keyOf(r), n = new Set(expanded.value)
-  if (n.has(k)) n.delete(k); else { n.add(k); if (bodies.value[k] === undefined) bodies.value[k] = r.response ?? (r.dbId ? ((await getResult(r.dbId).catch(() => null))?.body ?? '') : '') }
+  if (n.has(k)) n.delete(k)
+  else {
+    n.add(k)
+    if (bodies.value[k] === undefined) bodies.value[k] = r.response ?? (r.dbId ? await storedBody(r.dbId) : '')
+  }
   expanded.value = n
 }
 

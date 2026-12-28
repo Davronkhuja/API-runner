@@ -10,6 +10,8 @@ import shutil
 import sqlite3
 import time
 
+from .perms import make_private
+
 KEEP = 20
 NAME_RE = re.compile(r"^\d{8}-\d{6}(-\d+)?_v[\w.\-]+$")
 DB_NAME = "state.db"
@@ -32,9 +34,17 @@ def _copy_file(src, dst):
 
 
 def _copy_db(src, dst):
-    """SQLite'ni (WAL bilan ham) izchil nusxalaydi — oddiy fayl nusxasi -wal ni o'tkazib yuborishi mumkin."""
-    s = sqlite3.connect(src)
+    """SQLite'ni (WAL bilan ham) izchil nusxalaydi — oddiy fayl nusxasi -wal ni o'tkazib yuborishi mumkin.
+
+    `VACUUM INTO` o'chirilgan yozuvlardan qolgan bo'sh joyni nusxaga ko'chirmaydi (zaxira kichikroq)."""
+    s = sqlite3.connect(src, isolation_level=None, timeout=15)
     try:
+        try:
+            s.execute("VACUUM INTO ?", (dst,))
+            return
+        except sqlite3.Error:                    # eski SQLite yoki band baza: to'liq nusxa
+            if os.path.exists(dst):
+                os.unlink(dst)
         d = sqlite3.connect(dst)
         try:
             s.backup(d)
@@ -46,6 +56,7 @@ def _copy_db(src, dst):
 
 def create_backup(ws_root, saved_file, version, backup_dir, suffix="", keep=KEEP):
     os.makedirs(backup_dir, exist_ok=True)
+    make_private(backup_dir)                     # zaxirada maxfiy qiymatlar ham bor
     base = time.strftime("%Y%m%d-%H%M%S") + "_v" + str(version) + (("_" + suffix) if suffix else "")
     name, n = base, 1
     while os.path.exists(os.path.join(backup_dir, name)):
@@ -54,7 +65,7 @@ def create_backup(ws_root, saved_file, version, backup_dir, suffix="", keep=KEEP
     final = os.path.join(backup_dir, name)
     part = os.path.join(backup_dir, "." + name + ".partial")
     try:
-        os.makedirs(part)
+        os.makedirs(part, mode=0o700)
         has_saved = bool(saved_file) and os.path.isfile(saved_file)
         if has_saved:
             shutil.copy2(saved_file, os.path.join(part, "saved_requests.json"))
@@ -63,6 +74,7 @@ def create_backup(ws_root, saved_file, version, backup_dir, suffix="", keep=KEEP
             db = os.path.join(ws_root, DB_NAME)
             if os.path.isfile(db):
                 _copy_db(db, os.path.join(part, "workspace", DB_NAME))
+                make_private(os.path.join(part, "workspace", DB_NAME))
         with open(os.path.join(part, "manifest.json"), "w", encoding="utf-8") as f:
             json.dump({"version": str(version), "created": time.time(), "suffix": suffix,
                        "has_saved_requests": has_saved, "workspace": os.path.abspath(ws_root)}, f, indent=2)

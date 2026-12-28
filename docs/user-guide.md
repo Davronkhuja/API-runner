@@ -30,6 +30,8 @@ Birinchi ochilishda qisqa **tanishtiruv** chiqadi (3 qadam, «O'tkazib yuborish�
 
 ![So'rov va javob](img/editor-simple-response.png)
 
+Javob kechiksa **Bekor qilish** tugmasi chiqadi. Kutish chegarasi — Settings → «Timeout, s» (sukut 30, `0` — cheklanmagan), hamma so'rovlar uchun: Sozlamalar → So'rov.
+
 Bo'limlar: **Params**, **Headers**, **Auth** (Bearer, Basic, API Key, JWT, Digest, OAuth 2.0, Hawk, AWS SigV4, NTLM va boshqalar; collection/papkadan meros), **Body** (JSON, matn, form-data, urlencoded, binary, GraphQL), **Scripts**, **Settings** (timeout, redirect, SSL va h.k.).
 
 ![Params](img/heavy-params.png)
@@ -55,11 +57,11 @@ Matnni belgilab **«Set as variable»** bilan o'zgaruvchi yarating. Dinamik: `{{
 ![Example'lar](img/tree-examples.png)
 - **Docs paneli:** so'rov/papka/collection tavsifi Markdown'da (xavfsiz render: xom HTML o'tmaydi).
 ![Docs](img/docs-panel.png)
-- **Tarix:** har yuborilgan so'rov; kengaytirilgan tarixda javoblarni solishtirish (diff).
+- **Tarix:** har yuborilgan so'rov; kengaytirilgan tarixda javoblarni solishtirish (diff). Token va parollar tarixga yozilmaydi (`******`): ochilganda saqlangan so'rovdan tiklanadi, bo'lmasa qayta kiritiladi.
 ![Tarix](img/history-drawer.png)
 
 ## 6. Collection Runner (CSV bilan)
-Collection yoki papka menyusi → **Runner**: iteratsiyalar soni, **CSV/JSON ma'lumot fayli** (har qator — bitta iteratsiya, ustun nomi = o'zgaruvchi), kechikish, qayta urinish, xatoda to'xtash. 10 000 qatorli CSV bilan ham UI barqaror ishlaydi.
+Collection yoki papka menyusi → **Runner**: iteratsiyalar soni, **CSV/JSON ma'lumot fayli** (har qator — bitta iteratsiya, ustun nomi = o'zgaruvchi), kechikish, qayta urinish (faqat tarmoq xatosi, 429 va 5xx da; sukut bo'yicha faqat GET/HEAD/OPTIONS), xatoda to'xtash. 10 000 qatorli CSV bilan ham UI barqaror ishlaydi.
 
 ![Runner natijalari](img/runner-results.png)
 

@@ -58,15 +58,16 @@ const fmt = (t: number | null) => (t ? new Date(t * 1000).toLocaleString() : '�
 const ws = useWorkspace(), tree = useTree()
 const sf = ref({ hosts: ws.safety.test_hosts.join('\n'), prod: ws.safety.prod_hosts.join('\n'), single_confirm: ws.safety.single_confirm, dev_runner_writes: ws.safety.dev_runner_writes }), sfSaved = ref(false)
 const lines = (t: string) => t.split(/[\n,]+/).map(x => x.trim()).filter(Boolean)
-// Saqlashlar ketma-ket (navbat) bajariladi va server javobi matn maydonlarini faqat orada yangi tahrir bo'lmasa qayta yozadi — aks holda tez-tez o'zgartirishda yozilgan qiymat yo'qolardi.
-let sfChain: Promise<void> = Promise.resolve(), sfVersion = 0
+// Saqlashlar ketma-ket (navbat) bajariladi va server javobi matn maydonlarini faqat matn yuborilgan paytdagidek qolgan bo'lsa qayta yozadi — aks holda javob kelguncha yozilayotgan (hali `change` bo'lmagan) matn yo'qolardi.
+let sfChain: Promise<void> = Promise.resolve()
 function saveSafetyNow(extra: Partial<typeof ws.safety> = {}) {
-  const v = ++sfVersion
+  const sent = { hosts: sf.value.hosts, prod: sf.value.prod }
   const payload = { ...ws.safety, test_hosts: lines(sf.value.hosts), prod_hosts: lines(sf.value.prod), single_confirm: sf.value.single_confirm, dev_runner_writes: sf.value.dev_runner_writes, ...extra }
   sfChain = sfChain.then(async () => {
     try {
       await ws.saveSafety({ ...payload, skip_hosts: extra.skip_hosts ?? ws.safety.skip_hosts })
-      if (v === sfVersion) { sf.value.hosts = ws.safety.test_hosts.join('\n'); sf.value.prod = ws.safety.prod_hosts.join('\n') }
+      if (sf.value.hosts === sent.hosts) sf.value.hosts = ws.safety.test_hosts.join('\n')
+      if (sf.value.prod === sent.prod) sf.value.prod = ws.safety.prod_hosts.join('\n')
       sfSaved.value = true
     } catch (e: any) { showToast(e.message, 'error') }
   })

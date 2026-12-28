@@ -170,8 +170,8 @@ def test_dev_exception_only_when_allowed_in_settings(app, world, page):
 def test_no_env_and_absolute_prod_urls_select_only_gets_and_delete_triggers_guard(app, page):
     cid = app.api("POST", "/api/collections", {"name": "ProdCol"})["id"]
     col = app.api("GET", f"/api/collections/{cid}")
-    col["item"] = [req("a", "ListA", "GET", "https://hujjat.uz/api/a"), req("b", "ListB", "GET", "https://api.online-mahalla.uz/api/b"),
-                   req("c", "CreateC", "POST", "https://hujjat.uz/api/c"), req("d", "RemoveD", "DELETE", "https://api.online-mahalla.uz/api/d"), req("h", "HeadH", "GET", "http://localhost:1/h")]
+    col["item"] = [req("a", "ListA", "GET", "https://docs.prod.example/api/a"), req("b", "ListB", "GET", "https://api.prod.example/api/b"),
+                   req("c", "CreateC", "POST", "https://docs.prod.example/api/c"), req("d", "RemoveD", "DELETE", "https://api.prod.example/api/d"), req("h", "HeadH", "GET", "http://localhost:1/h")]
     app.api("PUT", f"/api/collections/{cid}", col)
     sent = []
     start(app, page, sent)
@@ -181,16 +181,17 @@ def test_no_env_and_absolute_prod_urls_select_only_gets_and_delete_triggers_guar
     assert checked_methods(page) == ["GET"]
     T(page, "runner-run").click()                                                       # faqat GET — dialog yo'q (muhit ham Prod emas)
     expect(T(page, "runguard")).to_have_count(0)
-    T(page, "runner-stop").click() if T(page, "runner-stop").count() else None
+    expect(T(page, "runner-row")).to_have_count(3)                                      # tashqi tarmoq bloklangan: run tez (ERR bilan) tugaydi
+    expect(T(page, "runner-stop")).to_have_count(0)
     page.locator("[data-testid=runner-item]", has_text="RemoveD").locator("input[type=checkbox]").check()
     T(page, "runner-run").click()
     expect(T(page, "runguard")).to_be_visible()
     expect(T(page, "rg-count-DELETE")).to_contain_text("1")
     hosts = T(page, "rg-host").all_inner_texts()
-    assert any("api.online-mahalla.uz" in h and "prod" in h for h in hosts) and any("localhost" in h and "test/dev" in h for h in hosts), hosts
-    expect(T(page, "rg-warn")).to_contain_text("api.online-mahalla.uz")
+    assert any("api.prod.example" in h and "prod" in h for h in hosts) and any("localhost" in h and "test/dev" in h for h in hosts), hosts
+    expect(T(page, "rg-warn")).to_contain_text("api.prod.example")
     T(page, "rg-cancel").click()
-    assert not [u for u in sent if "online-mahalla" in u]
+    assert not [u for u in sent if "prod.example" in u]
 
 
 def test_guard_all_requires_confirm_word_and_get_mode_skips_writes(app, world, page):
@@ -228,8 +229,8 @@ def test_env_kind_is_saved_and_validated(app, world, page):
 def prod_col(app, name="PC"):
     cid = app.api("POST", "/api/collections", {"name": name})["id"]
     col = app.api("GET", f"/api/collections/{cid}")
-    col["item"] = [req("p", "PostP", "POST", "https://api.company.uz/items"), req("u", "PutP", "PUT", "https://api.company.uz/items/1"),
-                   req("d", "DelP", "DELETE", "https://api.company.uz/items/1"), req("d2", "DelQ", "DELETE", "https://other.company.uz/items/2")]
+    col["item"] = [req("p", "PostP", "POST", "https://api.company.example/items"), req("u", "PutP", "PUT", "https://api.company.example/items/1"),
+                   req("d", "DelP", "DELETE", "https://api.company.example/items/1"), req("d2", "DelQ", "DELETE", "https://other.company.example/items/2")]
     app.api("PUT", f"/api/collections/{cid}", col)
     return cid
 
@@ -238,7 +239,7 @@ def test_plain_post_put_and_default_delete_go_without_confirmation(app, page):
     prod_col(app)
     make_env(app, "Prod", kind="prod")
     for single in (False, True):
-        set_safety(app, single_confirm=single, prod_hosts=["api.company.uz"])
+        set_safety(app, single_confirm=single, prod_hosts=["api.company.example"])
         sent = []
         start(app, page, sent)
         for n in ("PostP", "PutP"):                                                     # POST/PUT kundalik ish: Prod + prod host + yoqilgan sozlama bo'lsa ham so'ralmaydi
@@ -247,7 +248,7 @@ def test_plain_post_put_and_default_delete_go_without_confirmation(app, page):
             page.wait_for_timeout(250)
             expect(T(page, "confirm-dialog")).to_have_count(0)
         eventually(lambda: len(sent) == 2)
-    set_safety(app, single_confirm=False, prod_hosts=["api.company.uz"])                # sukut o'chiq: DELETE ham so'ralmaydi
+    set_safety(app, single_confirm=False, prod_hosts=["api.company.example"])                # sukut o'chiq: DELETE ham so'ralmaydi
     sent = []
     start(app, page, sent)
     open_req(page, "DelP")
@@ -259,7 +260,7 @@ def test_plain_post_put_and_default_delete_go_without_confirmation(app, page):
 
 def test_enabled_delete_confirm_only_for_prod_env_or_prod_host(app, page):
     prod_col(app)
-    set_safety(app, single_confirm=True, prod_hosts=["api.company.uz"])
+    set_safety(app, single_confirm=True, prod_hosts=["api.company.example"])
     sent = []
     start(app, page, sent)
     open_req(page, "DelQ")                                                              # muhit yo'q, host prod ro'yxatida emas
@@ -268,7 +269,7 @@ def test_enabled_delete_confirm_only_for_prod_env_or_prod_host(app, page):
     expect(T(page, "confirm-dialog")).to_have_count(0)
     open_req(page, "DelP")                                                              # prod host
     T(page, "send").click()
-    expect(T(page, "confirm-dialog")).to_contain_text("api.company.uz")
+    expect(T(page, "confirm-dialog")).to_contain_text("api.company.example")
     page.click("[data-testid=confirm-dialog] button:not(.primary)")
     n = len(sent)
     page.wait_for_timeout(300)
@@ -285,19 +286,19 @@ def test_enabled_delete_confirm_only_for_prod_env_or_prod_host(app, page):
 
 def test_dont_ask_again_for_host_persists_and_can_be_undone_in_settings(app, page):
     prod_col(app)
-    set_safety(app, single_confirm=True, prod_hosts=["api.company.uz"])
+    set_safety(app, single_confirm=True, prod_hosts=["api.company.example"])
     sent = []
     start(app, page, sent)
     open_req(page, "DelP")
     T(page, "send").click()
     T(page, "confirm-check-host").check()
     T(page, "confirm-ok").click()
-    eventually(lambda: app.api("GET", "/api/workspace")["meta"]["safety"]["skip_hosts"] == ["api.company.uz"])
+    eventually(lambda: app.api("GET", "/api/workspace")["meta"]["safety"]["skip_hosts"] == ["api.company.example"])
     T(page, "send").click()                                                             # ikkinchi marta — tasdiqsiz
     page.wait_for_timeout(250)
     expect(T(page, "confirm-dialog")).to_have_count(0)
     T(page, "settings-btn").click()
-    expect(T(page, "safety-skip-host")).to_contain_text("api.company.uz")
+    expect(T(page, "safety-skip-host")).to_contain_text("api.company.example")
     T(page, "safety-skip-undo").click()
     eventually(lambda: app.api("GET", "/api/workspace")["meta"]["safety"]["skip_hosts"] == [])
     open_req(page, "DelP")
@@ -307,7 +308,7 @@ def test_dont_ask_again_for_host_persists_and_can_be_undone_in_settings(app, pag
 
 def test_dont_ask_again_this_session_is_not_persisted(app, page):
     prod_col(app)
-    set_safety(app, single_confirm=True, prod_hosts=["api.company.uz"])
+    set_safety(app, single_confirm=True, prod_hosts=["api.company.example"])
     start(app, page, [])
     open_req(page, "DelP")
     T(page, "send").click()
@@ -327,14 +328,14 @@ def test_dont_ask_again_this_session_is_not_persisted(app, page):
 def test_safety_settings_ui_saves_hosts_and_single_confirm(app, world, page):
     start(app, page)
     T(page, "settings-btn").click()
-    T(page, "safety-hosts").fill("*.corp.test\napi.stage.company.uz")
+    T(page, "safety-hosts").fill("*.corp.test\napi.stage.company.example")
     T(page, "safety-hosts").blur()
-    eventually(lambda: app.api("GET", "/api/workspace")["meta"]["safety"]["test_hosts"] == ["*.corp.test", "api.stage.company.uz"])
+    eventually(lambda: app.api("GET", "/api/workspace")["meta"]["safety"]["test_hosts"] == ["*.corp.test", "api.stage.company.example"])
     expect(T(page, "safety-single-confirm")).not_to_be_checked()                        # sukut o'chiq
     T(page, "safety-single-confirm").check()
-    T(page, "safety-prod-hosts").fill("api.company.uz")
+    T(page, "safety-prod-hosts").fill("api.company.example")
     T(page, "safety-prod-hosts").blur()
-    eventually(lambda: (lambda sf: sf["single_confirm"] is True and sf["prod_hosts"] == ["api.company.uz"])(app.api("GET", "/api/workspace")["meta"]["safety"]))
+    eventually(lambda: (lambda sf: sf["single_confirm"] is True and sf["prod_hosts"] == ["api.company.example"])(app.api("GET", "/api/workspace")["meta"]["safety"]))
 
 
 def test_old_host_confirm_flag_is_removed_by_migration(isolated, make_client):

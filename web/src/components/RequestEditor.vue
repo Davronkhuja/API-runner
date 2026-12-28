@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import { useTabs, type Tab } from '../stores/tabs'
 import { useWorkspace } from '../stores/workspace'
 import { useHistory } from '../stores/history'
-import { sendTab, saveTab } from '../lib/actions'
+import { cancelSend, sendTab, saveTab } from '../lib/actions'
 import { fmtBytes, showToast } from '../lib/ui'
 import { layout } from '../lib/view'
 import { clampPane, drag, HANDLE, loadJSON, MIN_PANE, MIN_REQ, MIN_REQ_SIDE, MIN_RESP_SIDE, saveJSON } from '../lib/resize'
@@ -166,6 +166,14 @@ function beautify() {
   try { d.value.body.raw = JSON.stringify(JSON.parse(d.value.body.raw), null, 2); touch() } catch { showToast('JSON noto\'g\'ri — formatlab bo\'lmadi', 'warn') }
 }
 const showHist = ref(false)
+// «Bekor qilish» darhol emas, 0,4 s dan keyin chiqadi: ikki marta bosish so'rovni bekor qilib yubormasin, tez javobda tugma miltillamasin
+const canCancel = ref(false)
+let cancelTimer: ReturnType<typeof setTimeout> | undefined
+watch(() => [props.tab.id, !!props.tab.response?.loading], () => {
+  clearTimeout(cancelTimer); canCancel.value = false
+  if (props.tab.response?.loading) cancelTimer = setTimeout(() => (canCancel.value = true), 400)
+}, { immediate: true })
+onBeforeUnmount(() => clearTimeout(cancelTimer))
 const hideHist = () => { setTimeout(() => (showHist.value = false), 150) }
 const reqEl = ref<HTMLElement>(), respEl = ref<HTMLElement>()
 const binInput = ref<HTMLInputElement>()
@@ -281,7 +289,8 @@ watch(() => props.tab.id, async () => { await nextTick(); if (reqEl.value) reqEl
         <button v-else class="primary stop" data-testid="proto-disconnect" @click="protos.disconnect(tab)"><Icon name="x" :size="15" />Uzish</button>
       </span>
       <span v-else ref="sendSplit" class="send-split" @keydown.esc="sendMenu = false">
-        <button class="primary" data-testid="send" :disabled="tab.response?.loading" aria-keyshortcuts="Control+Enter Meta+Enter" @click="sendTab(tab)"><Icon name="send" :size="15" />{{ tab.response?.loading ? 'Yuborilmoqda…' : 'Yuborish' }}</button>
+        <button v-if="canCancel" class="primary stop" data-testid="send-cancel" @click="cancelSend(tab)"><Icon name="x" :size="15" />Bekor qilish</button>
+        <button v-else class="primary" data-testid="send" :disabled="tab.response?.loading" aria-keyshortcuts="Control+Enter Meta+Enter" @click="sendTab(tab)"><Icon name="send" :size="15" />{{ tab.response?.loading ? 'Yuborilmoqda…' : 'Yuborish' }}</button>
         <button class="primary send-caret" data-testid="send-menu" aria-label="Yuborish variantlari" aria-haspopup="menu" :aria-expanded="sendMenu" :disabled="tab.response?.loading" @click="sendMenu = !sendMenu"><Icon name="chevron-down" :size="14" /></button>
         <div v-if="sendMenu" class="menu send-pop" role="menu"><button role="menuitem" data-testid="send-download" @click="sendMenu = false; sendTab(tab, { download: true })">Yuborish va yuklab olish</button></div>
       </span>

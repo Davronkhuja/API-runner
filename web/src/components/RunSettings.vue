@@ -28,7 +28,7 @@ const num = (k: 'iterations' | 'delay_ms' | 'parallel' | 'retry' | 'timeout', e:
           <input v-if="rowsMode === 'custom'" type="number" min="1" style="width:80px" :value="rowsCount" aria-label="Qatorlar soni" :data-testid="t('count')" @input="emit('update:rowsCount', Number(($event.target as HTMLInputElement).value) || 1)"></span></div>
       <div class="bf"><span class="bl">Kechikish, ms</span><input type="number" min="0" step="50" :value="model.delay_ms" :data-testid="t('delay')" aria-label="Kechikish, ms" @input="num('delay_ms', $event)"></div>
       <div class="bf"><span class="bl">Parallel</span><input type="number" min="1" max="10" :value="model.parallel" :data-testid="t(batch ? 'concurrency' : 'parallel')" aria-label="Parallel so'rovlar" @input="num('parallel', $event, 1)"></div>
-      <div class="bf"><span class="bl">Retry</span><input type="number" min="0" max="5" :value="model.retry" :data-testid="t('retry')" aria-label="Retry" @input="num('retry', $event)"></div>
+      <div class="bf" title="Faqat tarmoq xatosi, 429 va 5xx da takrorlanadi"><span class="bl">Retry</span><input type="number" min="0" max="5" :value="model.retry" :data-testid="t('retry')" aria-label="Retry" @input="num('retry', $event)"></div>
       <div class="bf"><span class="bl">Timeout, s</span><input type="number" min="1" max="600" :value="model.timeout" :data-testid="t('timeout')" aria-label="Timeout, s" @input="num('timeout', $event, 1)"></div>
       <label class="bf"><span class="bl">Muhit</span>
         <select :value="ws.activeEnvId ?? ''" :data-testid="t('env')" aria-label="Muhit" @change="ws.setActive(($event.target as HTMLSelectElement).value || null)">
@@ -54,6 +54,7 @@ const num = (k: 'iterations' | 'delay_ms' | 'parallel' | 'retry' | 'timeout', e:
       <label><input type="checkbox" v-model="model.save_vars" :data-testid="t('save-vars')" @change="emit('change')">O'zgaruvchi qiymatlarini saqlash <small class="muted">(o'chiq: skriptlar o'zgartirgani run tugagach qaytariladi)</small></label>
       <label><input type="checkbox" v-model="model.stop_on_error" :data-testid="t('stop-on-error')" @change="emit('change')">Birinchi xatoda to'xtash</label>
       <label><input type="checkbox" v-model="model.save_responses" :data-testid="t('save-responses')" @change="emit('change')">Javoblarni saqlash</label>
+      <label v-if="model.retry > 0"><input type="checkbox" v-model="model.retry_unsafe" :data-testid="t('retry-unsafe')" @change="emit('change')">POST/PUT/PATCH/DELETE'ni ham takrorlash <small class="muted">(dublikat yozuv xavfi; sukut — faqat GET/HEAD/OPTIONS)</small></label>
       <label><input type="checkbox" v-model="model.ssl" :data-testid="t('ssl')" @change="emit('change')">SSL tekshirish</label>
     </div>
   </div>

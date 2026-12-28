@@ -5,6 +5,9 @@ import sqlite3
 import threading
 import time
 
+from .perms import make_private
+from .redact import redact_history
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS history (
     id      INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -46,6 +49,8 @@ CREATE TABLE IF NOT EXISTS last_results (ref TEXT PRIMARY KEY, status TEXT, time
 """
 RUN_KEEP = 200            # eng ko'pi bilan shuncha run saqlanadi (eskilari o'chiriladi)
 RUN_BODY_LIMIT = 64 * 1024
+RUN_BODY_BUDGET = 50 * 1024 * 1024      # bitta run javob matnlari (belgi)
+RUNS_BODY_BUDGET = 300 * 1024 * 1024    # hamma run'lar birgalikda: oshsa eng eskilarining matni tozalanadi
 MAX_RESPONSE = 5 * 1024 * 1024          # har javob uchun saqlanadigan eng ko'p hajm
 RESPONSE_BUDGET = 300 * 1024 * 1024     # umumiy hajm chegarasi: eng eskilari o'chiriladi
 RESPONSE_KEEP = 400
@@ -69,12 +74,15 @@ class StateDB:
     def __init__(self, path):
         self.path = path
         self._lock = threading.Lock()
+        make_private(path, create=True)                    # tarix va javoblarda maxfiy ma'lumot bo'lishi mumkin
         c = connect(path)
         try:
             c.execute("PRAGMA journal_mode=WAL")           # doimiy; bir vaqtda o'qish/yozish xavfsiz
             if self._fresh(c):
                 c.executescript(SCHEMA)               # yangi baza: hash ustuni bilan (schema 2)
             c.executescript(RUNS)
+            if "body_bytes" not in [r[1] for r in c.execute("PRAGMA table_info(runs)")]:
+                c.execute("ALTER TABLE runs ADD COLUMN body_bytes INTEGER")          # v3.0.4: saqlangan javob matnlari hajmi (NULL — hali hisoblanmagan)
             c.executescript(RESPONSES)                      # har qanday bazada (eski ham): IF NOT EXISTS
             c.commit()
             cols = [r[1] for r in c.execute("PRAGMA table_info(history)")]
@@ -84,6 +92,8 @@ class StateDB:
             c.commit()
         finally:
             c.close()
+        for suffix in ("-wal", "-shm"):
+            make_private(path + suffix)
 
     @staticmethod
     def _fresh(c):
@@ -146,8 +156,9 @@ class StateDB:
         return out
 
     def add_history(self, kind, payload, ts=None, source="app", dedupe=False):
-        """Qo'shilgan bo'lsa True. dedupe=True: bir xil (source, kind, mazmun) yozuv qayta qo'shilmaydi."""
-        h = entry_hash(payload) if (dedupe and self.has_hash) else None
+        """Qo'shilgan bo'lsa True. dedupe=True: bir xil (source, kind, mazmun) yozuv qayta qo'shilmaydi. Token va parollar yashirib yoziladi."""
+        h = entry_hash(payload) if (dedupe and self.has_hash) else None         # xesh asl mazmundan: qayta import dublikat yaratmasin
+        payload = redact_history(kind, payload)
         with self._lock:
             c = connect(self.path)
             try:

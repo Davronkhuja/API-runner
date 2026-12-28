@@ -7,7 +7,7 @@ import type { RequestItem } from '../types/model'
 
 export interface RunSettings {
   iterations: number | null      // null — data qatorlari soni (yo'q bo'lsa 1)
-  delay_ms: number; parallel: number; retry: number; timeout: number; ssl: boolean
+  delay_ms: number; parallel: number; retry: number; retry_unsafe?: boolean; timeout: number; ssl: boolean
   stop_on_error: boolean; save_vars: boolean; save_responses: boolean
 }
 export const defaultRunSettings = (): RunSettings => ({ iterations: null, delay_ms: 0, parallel: 1, retry: 0, timeout: 30, ssl: true, stop_on_error: false, save_vars: true, save_responses: true })
@@ -16,7 +16,7 @@ export interface PlanItem { id: string; name: string; method: string; ref: strin
 export interface RunSummary { planned: number; completed: number; successful: number; failed: number; skipped: number; tests_passed: number; tests_failed: number; min_time: number; max_time: number; avg_time: number; stopped: boolean; error: string | null }
 export interface RunInfo { id: number; scope: string; scope_name: string; number: number; kind: string; started: number; finished: number | null; status: string; env_name: string; iterations: number; summary: Partial<RunSummary> }
 export interface RunStep { run_id: number; iter: number; seq: number; index: number; total: number; id: string; name: string; method: string; ref?: string; url: string; status: number | string; time: number; size: number; error: boolean
-  tests: { name: string; passed: boolean; skipped: boolean; error?: string }[]; test_pass: number; test_fail: number; response?: string; resp_headers?: Record<string, string>; scripts?: any; successful: number; failed: number }
+  tests: { name: string; passed: boolean; skipped: boolean; error?: string }[]; test_pass: number; test_fail: number; result_id?: number; response?: string; response_dropped?: boolean; resp_headers?: Record<string, string>; scripts?: any; successful: number; failed: number }
 
 /** Har so'rov uchun engine spec (auth tayyorlanadi, `specFor` bilan bir xil qoidalar) — server uni har iteratsiyada data qatori bilan bajaradi. */
 export async function buildPlan(scope: { ref: string; name: string; kind: 'runner' | 'batch' }, items: PlanItem[], settings: RunSettings, rows: Record<string, unknown>[], envName: string, vars: Record<string, string> = {}) {
@@ -27,12 +27,12 @@ export async function buildPlan(scope: { ref: string; name: string; kind: 'runne
     const d = x.draft ?? draftFromItem(x.item!)
     await prepareAuth(d, x.ref, vars)
     const spec = specFor(d, x.ref, vars)
-    delete spec.timeout
+    if (d.settings?.timeout === undefined) delete spec.timeout          // so'rovning o'z timeout'i ustun; global sozlama o'rniga — run sozlamasi
     const scripts = scriptsFor(x.ref, d.scripts, x.name)
     plan.push({ id: x.id, name: x.name, method: x.method, ref: x.ref, spec, scripts: scripts ?? null })
   }
   return { scope: scope.ref, scope_name: scope.name, kind: scope.kind, env_name: envName, items: plan, rows, iterations: settings.iterations ?? (rows.length || 1),
-    settings: { delay_ms: settings.delay_ms, parallel: settings.parallel, retry: settings.retry, timeout: settings.timeout, ssl: settings.ssl, stop_on_error: settings.stop_on_error, save_vars: settings.save_vars, save_responses: settings.save_responses, include_response: true, max_steps: Number((window as any).__MAX_RUN_STEPS) || undefined } }
+    settings: { delay_ms: settings.delay_ms, parallel: settings.parallel, retry: settings.retry, retry_unsafe: !!settings.retry_unsafe, timeout: settings.timeout, ssl: settings.ssl, stop_on_error: settings.stop_on_error, save_vars: settings.save_vars, save_responses: settings.save_responses, include_response: scope.kind === 'batch' || !settings.save_responses, max_steps: Number((window as any).__MAX_RUN_STEPS) || undefined } }
 }
 
 export interface RunHandle { id: number; number: number; close: () => void }

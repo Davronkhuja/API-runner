@@ -2,10 +2,9 @@
 import json
 import time
 
-import httpx
 from flask import Blueprint, Response, current_app, jsonify, request, stream_with_context
 
-from ..core.auth import apply_auth_config
+from ..core.auth import apply_auth_config, merge_query
 from ..core.engine import ExecContext, _build_kwargs
 from ..core.protocols import ProtocolError, decode_payload
 from ..core.scripted import Services, run_prerequest
@@ -68,14 +67,15 @@ def connect():
     ctx = ExecContext(variables=variables)
     spec2 = {**spec2, "method": (spec2.get("method") if kind == "sse" else "GET") or "GET", "url": _scheme(replace_variables(spec2.get("url", ""), variables), kind)}
     try:
-        method, url, kw = _build_kwargs({**spec2, "method": "GET" if kind == "ws" else spec2["method"]}, ctx, [])
+        if spec2["method"].upper() == "GET":                 # WS handshake va GET SSE'da body yo'q (qoralamada qolgan body e'tiborsiz)
+            spec2 = {**spec2, "body": "", "body_type": "raw", "body_file": None}
+        method, url, kw = _build_kwargs(spec2, ctx, [])
     except Exception as exc:                        # noqa: BLE001 — o'zgaruvchi/fayl xatolari
         raise ProtocolError(str(exc)) from exc
     auth = kw.get("auth")
     if auth is not None and kind == "ws":
         raise ProtocolError("Digest/NTLM auth WebSocket handshake'ida qo'llab-quvvatlanmaydi (Bearer, Basic, API Key, JWT, Hawk, AWS SigV4 ishlaydi)")
-    if kw.get("params"):
-        url = str(httpx.URL(url).copy_merge_params(kw["params"]))
+    url = merge_query(url, kw.get("params"))
     url = _scheme(url, kind)
     opts = d.get("options") or {}
     cfg = {"url": url, "headers": dict(kw["headers"]), "timeout": spec2.get("timeout") or 30, "ssl_verify": bool(spec2.get("ssl_verify", True)), "variables": variables,
