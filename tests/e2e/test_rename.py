@@ -4,6 +4,8 @@ import re
 import pytest
 from playwright.sync_api import expect
 
+from tests.e2e.conftest import eventually
+
 T = lambda p, t: p.locator(f"[data-testid={t}]")  # noqa: E731
 
 
@@ -58,7 +60,7 @@ def test_rename_in_sidebar_then_save_dirty_tab_keeps_new_name_and_other_edits(ui
     expect(T(ui, "url")).to_have_text("{{base}}/echo?edited=1")                 # boshqa saqlanmagan o'zgarish yo'qolmadi
     T(ui, "save").click()
     expect(T(ui, "dirty-dot")).to_have_count(0)
-    assert item_name(app, cid, "d") == "Renamed"
+    eventually(lambda: item_name(app, cid, "d") == "Renamed")
     saved = next(i for i in app.api("GET", f"/api/collections/{cid}")["item"] if i["id"] == "d")
     assert saved["request"]["url"]["raw"].endswith("echo?edited=1")
     ui.reload()
@@ -77,7 +79,7 @@ def test_rename_updates_server_tree_tab_title_breadcrumb_and_draft_at_once(ui, a
     T(ui, "rename-input").press("Enter")
     expect(ui.locator("[data-testid=tab] .title")).to_have_text("Epsilon")
     expect(T(ui, "crumb-rename")).to_have_text("Epsilon")
-    assert item_name(app, cid, "d") == "Epsilon"
+    eventually(lambda: item_name(app, cid, "d") == "Epsilon")
     ui.fill("[data-testid=url]", "{{base}}/echo?x=1")
     T(ui, "save").click()
     expect(T(ui, "dirty-dot")).to_have_count(0)
@@ -100,7 +102,7 @@ def test_rename_focus_selection_enter_blur_and_escape(ui, app):
     ui.keyboard.type("ViaBlur")
     ui.locator("[data-testid=tree]").click(position={"x": 5, "y": 400})                  # blur — saqlash
     expect(row(ui, "ViaBlur")).to_have_count(1)
-    assert item_name(app, cid, "d") == "ViaBlur"
+    eventually(lambda: item_name(app, cid, "d") == "ViaBlur")
 
 
 def test_empty_name_is_rejected_but_duplicate_names_are_allowed(ui, app):
@@ -113,7 +115,7 @@ def test_empty_name_is_rejected_but_duplicate_names_are_allowed(ui, app):
     T(ui, "rename-input").fill("Beta")                                                  # bir papkada bir xil nom — Postman kabi ruxsat
     T(ui, "rename-input").press("Enter")
     expect(T(ui, "rename-input")).to_have_count(0)
-    assert item_name(app, cid, "a") == "Beta" and item_name(app, cid, "b") == "Beta"    # ID bo'yicha ajraladi
+    eventually(lambda: item_name(app, cid, "a") == "Beta" and item_name(app, cid, "b") == "Beta")    # ID bo'yicha ajraladi
     row(ui, "Beta", 0).press("F2")                                                      # blur + bo'sh = bekor
     T(ui, "rename-input").fill("")
     T(ui, "rename-input").blur()
@@ -141,7 +143,7 @@ def test_tab_context_menu_rename_for_request_and_collection_tabs(ui, app):
     expect(T(ui, "crumb-rename-input")).to_be_focused()
     T(ui, "crumb-rename-input").fill("FromTab")
     T(ui, "crumb-rename-input").press("Enter")
-    assert item_name(app, cid, "d") == "FromTab"
+    eventually(lambda: item_name(app, cid, "d") == "FromTab")
     row(ui, "Col").dblclick()
     ui.locator("[data-testid=tab]").nth(1).click(button="right")
     ui.click("[data-act=rename]")

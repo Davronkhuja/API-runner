@@ -12,7 +12,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versiyalash: SemVer (bo
 ### Added
 - **«Bekor qilish» tugmasi:** yakka so'rov 0,4 soniyadan uzoq davom etsa chiqadi, ulanish darhol uziladi. Bekor qilingan so'rov tarixga yozilmaydi.
 - **Timeout sozlamasi:** Sozlamalar → So'rov (global) va so'rovning Sozlamalar tabi; sukut 30 s, `0` — cheklanmagan. So'rovning o'z timeout'i Runner/Batch'da ham ustun (u yerda `0` — 600 s).
-- **CI:** har PR'da GitHub Actions — frontend, backend, e2e (Linux) va vizual regressiya (macOS).
+- **CI:** har PR'da GitHub Actions — frontend, backend, e2e va vizual regressiya. Vizual tekshiruv bazaviy commit ekranlarini o'sha mashinada chizib solishtiradi (`tools/visual_check.sh`), shuning uchun Mac shart emas.
 ### Security
 - **Tarixda token va parollar yashiriladi:** Authorization, maxfiy header/parametrlar, auth sozlamalari va URL'dagi login. `{{o'zgaruvchi}}` havolalari qoladi. Tarixdan ochilganda qiymat saqlangan so'rovdan tiklanadi, topilmasa ogohlantiriladi. Faqat yangi yozuvlarga tegishli: eskilari o'zgartirilmaydi (kerak bo'lsa «Tozalash…»). So'rov body'si va saqlangan javoblar yashirilmaydi.
 - `state.db` `0600`, zaxira papkalari `0700`: kompyuterdagi boshqa foydalanuvchilar o'qiy olmaydi.

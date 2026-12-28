@@ -84,7 +84,7 @@ Node.js kerak emas — frontend build natijasi (`apirunner/static/app/`) repoga 
 - Retry sukut bo'yicha faqat GET/HEAD/OPTIONS uchun, faqat tarmoq xatosi, 429 va 5xx da.
 - Tarixda token va parollar yashiriladi; `state.db` faqat sizga ochiq (`0600`).
 - Skriptlarda JSON Schema: `pm.response.to.have.jsonSchema(schema)`.
-- CI: `.github/workflows/ci.yml` (Linux: testlar, macOS: vizual regressiya).
+- CI: `.github/workflows/ci.yml` (testlar va vizual regressiya; lokal: `tools/visual_check.sh`).
 
 ### Bosqich 8 (v3.0.0): sayqal va sifat
 - **To'liq o'zbekcha qo'llanma:** [docs/user-guide.md](docs/user-guide.md) (skrinshotlar bilan).
