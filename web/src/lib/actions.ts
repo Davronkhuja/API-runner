@@ -1,4 +1,4 @@
-import { post } from '../api/client'
+import { api, post } from '../api/client'
 import { useTabs, type Tab } from '../stores/tabs'
 import { useTree } from '../stores/tree'
 import { useWorkspace } from '../stores/workspace'
@@ -12,6 +12,7 @@ import { saveResponseFile } from './responses'
 import { saveExampleTab } from './examples'
 import { missingFilesOf } from './files'
 import { confirmWrite } from './envkind'
+import { DEFAULT_TIMEOUT } from './settings'
 import type { RequestItem } from '../types/model'
 
 /** Saqlash dialogi kerak bo'lgan (hali saqlanmagan) tab uchun App.vue shuni to'ldiradi. */
@@ -53,6 +54,22 @@ function historyResult(r: any) {
   return { time: r.time, size: r.size, ...(r.response_id ? { response_id: r.response_id } : {}) }
 }
 
+interface Inflight { requestId: string; cancelled: boolean; sent: boolean; ctrl: AbortController }
+/** Ketayotgan yakka so'rovlar (tab id bo'yicha). */
+const inflight = new Map<string, Inflight>()
+const newRequestId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('')
+const cancelledResponse = (url: string) => ({ status: 'ERR', cancelled: true, response: "So'rov bekor qilindi", time: 0, size: 0, resp_headers: {}, url })
+
+/** Ketayotgan so'rovni to'xtatadi: server ulanishni uzadi; u javob bermasa 1,5 s dan keyin kutish baribir tugaydi. */
+export function cancelSend(tab: Tab) {
+  const f = inflight.get(tab.id)
+  if (!f || f.cancelled) return
+  f.cancelled = true
+  if (!f.sent) { tab.response = cancelledResponse(tab.draft?.url ?? ''); return }        // hali tayyorlanmoqda (masalan OAuth oynasi) — hech narsa yuborilmagan
+  post('/run_one/cancel', { request_id: f.requestId }).catch(() => {})
+  setTimeout(() => f.ctrl.abort(), 1500)
+}
+
 /** `opts.download` — "Send and Download": javob kelgach faylga saqlanadi (Content-Disposition / URL / tur bo'yicha nom). */
 export async function sendTab(tab: Tab, opts: { download?: boolean } = {}) {
   if (!tab.draft || !tab.draft.url.trim()) { showToast('URL kiriting!', 'warn'); return }
@@ -61,17 +78,22 @@ export async function sendTab(tab: Tab, opts: { download?: boolean } = {}) {
   if (missing.length && !(await askConfirm(`Fayl topilmadi: ${missing.map(m => m.name).join(', ')}. Body'da faylni qayta tanlang. Baribir yuborilsinmi? (xato qaytadi)`, 'Baribir yuborish'))) return
   const hist = useHistory()
   await useTabs().flush()
+  const flight: Inflight = { requestId: newRequestId(), cancelled: false, sent: false, ctrl: new AbortController() }
+  inflight.set(tab.id, flight)
   tab.response = { loading: true }
   try {
     await prepareAuth(tab.draft, tab.ref)
+    if (flight.cancelled) return
     const spec = specFor(tab.draft, tab.ref)
-    spec.timeout = 30
+    spec.timeout ??= DEFAULT_TIMEOUT
+    spec.request_id = flight.requestId        // «Bekor qilish» uchun
     spec.ref = tab.ref                        // oxirgi natija serverda (SQLite last_results) — Folder Overview uchun
     spec.store_response = true               // javob serverda saqlanadi (sahifa yangilangach tiklash)
     const scripts = scriptsFor(tab.ref, tab.draft.scripts, tab.draft.name)
     if (scripts) Object.assign(spec, { scripts, ref: tab.ref, scripts_info: { requestName: tab.draft.name, requestId: tab.ref?.split(':')[1] ?? '' } })
     logRequest(spec.method, tab.draft.url, tab.id)
-    const r = await post('/run_one', spec)
+    flight.sent = true
+    const r = await api('/run_one', { method: 'POST', json: spec, signal: flight.ctrl.signal })
     tab.response = r
     useTabs().persistSoon()          // holat/o'lcham/sarlavhalar sahifa yangilanganda ham qoladi (matn emas)
     logResponse(r, tab.id)
@@ -80,9 +102,13 @@ export async function sendTab(tab: Tab, opts: { download?: boolean } = {}) {
       if (n) showToast('Yuklab olindi: ' + n, 'success')
     }
     await applyScriptResult(r.scripts, { tabId: tab.id, ref: tab.ref })
-    hist.add('request', { ...spec, name: tab.draft.name || undefined, store_response: undefined, env_vars: undefined, scripts: undefined, ref: undefined, scripts_info: undefined, timestamp: Date.now(), status: r.status, ...historyResult(r) }).catch(() => {})
+    if (r.cancelled) return
+    hist.add('request', { ...spec, request_id: undefined, source_ref: tab.ref ?? undefined, name: tab.draft.name || undefined, store_response: undefined, env_vars: undefined, scripts: undefined, ref: undefined, scripts_info: undefined, timestamp: Date.now(), status: r.status, ...historyResult(r) }).catch(() => {})
     hist.add('url', { method: tab.draft.method, url: tab.draft.url }).catch(() => {})
   } catch (e: any) {
+    if (flight.cancelled) { if (flight.sent) tab.response = cancelledResponse(tab.draft.url); return }
     tab.response = { status: 'ERR', response: e.message, time: 0, size: 0, resp_headers: {}, url: tab.draft.url }
+  } finally {
+    if (inflight.get(tab.id) === flight) inflight.delete(tab.id)
   }
 }

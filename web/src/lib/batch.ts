@@ -34,7 +34,7 @@ export async function startBatch(tab: Tab, vars: Record<string, string>, onDone?
     const plan = await buildPlan({ ref: tab.ref!, name: d.name || d.url, kind: 'batch' }, [item], { ...s, iterations: rows.length }, rows, envName, vars)
     const h = await startRun(plan, {
       step: st => {
-        b.results.push({ index: st.iter, total: rows.length, status: st.status, time: st.time, size: st.size, url: st.url, response: st.response ?? '', resp_headers: st.resp_headers ?? {}, retries: (st as any).retries, error: !!st.error || typeof st.status !== 'number' || st.status >= 400, scripts: st.scripts })
+        b.results.push({ index: st.iter, total: rows.length, status: st.status, time: st.time, size: st.size, url: st.url, response: st.response ?? (st.response_dropped ? '[Javob matni hajm chegarasi sabab ko\'rsatilmadi]' : ''), resp_headers: st.resp_headers ?? {}, retries: (st as any).retries, error: !!st.error || typeof st.status !== 'number' || st.status >= 400, scripts: st.scripts })
         if (st.scripts) logScripts(st.scripts, { tabId: tab.id, ref: tab.ref })
         b.statusText = `${b.results.length} / ${rows.length}`
       },

@@ -122,5 +122,12 @@ Belgilar: [x] bajarildi va e2e bilan qoplangan · [~] qisman / ataylab boshqacha
 - [x] **Paketlash:** pywebview desktop rejimi, macOS `.app` build skripti (PyInstaller) — v3.0.0
 - [x] Yakuniy UI audit (to'liq matritsa) — v3.0.0
 
+## v3.0.4 — audit tuzatishlari
+- [x] Takroriy parametrlar, GET body, timeout sozlamasi va «Bekor qilish», retry faqat vaqtinchalik xatoda va xavfsiz metodlarda
+- [x] `state.db` 0600, tarixda token/parollarni yashirish · [ ] secret'larni macOS Keychain'ga ko'chirish
+- [x] Run javoblari uchun xotira/disk chegarasi, ulanishni qayta ishlatish (o'qiydigan so'rovlar)
+- [x] JSON Schema (`jsonSchema`, `ajv`, `tv4`) · [ ] `pm.visualizer`, `cheerio`
+- [x] CI (GitHub Actions), testlarda tashqi tarmoq bloki
+
 ## Ma'lumotlar xavfsizligi (doimiy qoida, v2.1.6)
 - [x] Testlar faqat tmp (APIRUNNER_TESTING himoyasi) · [x] avtomatik zaxira (20 ta) · [x] schemaVersion + idempotent migratsiya + sonlar tekshiruvi + rollback · [x] atomik yozuv · [x] SQLite WAL · [x] qulf va rev (409) · [x] localStorage o'chirilmaydi, dublikatsiz import · [x] tiklash (UI + CLI) · [x] anonimlashtirilgan fixture testi

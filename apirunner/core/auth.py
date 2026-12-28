@@ -6,7 +6,7 @@ import json
 import os
 import time
 from datetime import datetime, timezone
-from urllib.parse import quote, urlsplit
+from urllib.parse import parse_qsl, quote, urlsplit
 
 import httpx
 
@@ -140,17 +140,36 @@ def sigv4_headers(method, url, payload, access_key, secret_key, region, service,
     return out
 
 
+def merge_query(url, params):
+    """`params` ni URL'ga qo'shadi: berilgan tartib va takroriy nomlar saqlanadi, URL'dagi shu nomli parametr almashtiriladi.
+    Imzolanadigan (SigV4, Hawk) va yuboriladigan URL bir xil bo'lishi uchun hamma joyda shu funksiya ishlatiladi."""
+    if not params:
+        return url
+    u = httpx.URL(url)
+    names = {k for k, _ in params}
+    pairs = [(k, v) for k, v in parse_qsl(u.query.decode("ascii"), keep_blank_values=True) if k not in names] + list(params)
+    return str(u.copy_with(query="&".join(str(httpx.QueryParams([p])) for p in pairs).encode("ascii")))
+
+
+def _put_param(params, name, value):
+    """Query parametrini almashtiradi (bo'lmasa qo'shadi). `params` — [(nom, qiymat)] ro'yxati."""
+    params[:] = [(k, v) for k, v in params if k != name] + [(name, value)]
+
+
 def apply_auth_config(cfg, v, method, url, headers, params, payload):
     """`spec.auth_config` ni headers/params ga (yoki httpx auth obyektiga) qo'llaydi.
 
-    Qaytaradi: (url, httpx_auth | None). `headers`/`params` joyida o'zgartiriladi.
+    Qaytaradi: (url, httpx_auth | None). `headers` (lug'at) va `params` ([(nom, qiymat)]) joyida o'zgartiriladi.
     """
     t = (cfg or {}).get("type")
     sub = lambda k: replace_variables(cfg.get(k, ""), v)  # noqa: E731
     if t == "apikey":
         key = sub("key").strip()
         if key:
-            (params if cfg.get("in") == "query" else headers)[key] = sub("value")
+            if cfg.get("in") == "query":
+                _put_param(params, key, sub("value"))
+            else:
+                headers[key] = sub("value")
     elif t == "bearer":
         headers["Authorization"] = "Bearer " + sub("token")
     elif t == "basic":
@@ -158,11 +177,11 @@ def apply_auth_config(cfg, v, method, url, headers, params, payload):
     elif t == "jwt":
         token = make_jwt(cfg, v)
         if cfg.get("addTo") == "query":
-            params[sub("queryParamKey") or "token"] = token
+            _put_param(params, sub("queryParamKey") or "token", token)
         else:
             headers["Authorization"] = (sub("headerPrefix") or "Bearer").strip() + " " + token
     elif t == "awsv4":
-        full = str(httpx.URL(url).copy_merge_params(params)) if params else url
+        full = merge_query(url, params)
         headers.update(sigv4_headers(method, full, payload, sub("accessKey"), sub("secretKey"), sub("region") or "us-east-1",
                                      sub("service") or "execute-api", sub("sessionToken")))
     elif t == "digest":
@@ -170,7 +189,7 @@ def apply_auth_config(cfg, v, method, url, headers, params, payload):
     elif t == "ntlm":
         return url, NTLMAuth(sub("username"), sub("password"), sub("domain"), sub("workstation"))
     elif t == "hawk":
-        full = str(httpx.URL(url).copy_merge_params(params)) if params else url
+        full = merge_query(url, params)
         ctype = next((val for k, val in headers.items() if k.lower() == "content-type"), "")
         alias = {"id": "authId", "key": "authKey", "ext": "extraData", "app": "appId", "dlg": "delegation"}      # Postman kalitlari ham qabul qilinadi
         hc = {k: sub(alias.get(k, k)) or sub(k) for k in ("id", "key", "algorithm", "ext", "app", "dlg", "nonce", "timestamp", "includePayloadHash")}

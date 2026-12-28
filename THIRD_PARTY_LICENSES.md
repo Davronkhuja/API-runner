@@ -1,6 +1,6 @@
 # Uchinchi tomon kutubxonalari (vendored)
 
-Skript sandbox'ida (`apirunner/core/scripting/libs/`) o'zgarishsiz quyidagi kutubxonalar bor. Hammasi MIT litsenziyasi ostida. Versiyalari va fayllari:
+Skript sandbox'ida (`apirunner/core/scripting/libs/`) o'zgarishsiz quyidagi kutubxonalar bor. Hammasi MIT litsenziyasi ostida (tv4 — public domain). Versiyalari va fayllari:
 
 | Kutubxona | Versiya | Fayl | Litsenziya |
 |---|---|---|---|
@@ -9,8 +9,10 @@ Skript sandbox'ida (`apirunner/core/scripting/libs/`) o'zgarishsiz quyidagi kutu
 | crypto-js | 4.2.0 | `libs/crypto-js.js` | MIT |
 | dayjs | 1.11.23 | `libs/dayjs.min.js` | MIT |
 | moment | 2.31.0 | `libs/moment.min.js` | MIT |
+| ajv | 6.12.6 | `libs/ajv.min.js`, `libs/json-schema-draft-04.js`, `libs/json-schema-draft-06.js` (paketdagi `lib/refs/*.json`) | MIT |
+| tv4 | 1.3.0 | `libs/tv4.js` | Public domain |
 
-Yangilash: `npm i chai@4 lodash crypto-js dayjs moment` va yuqoridagi fayllarni nusxalash (`docs/adr/0007-script-sandbox.md`), so'ng ushbu jadvalni yangilang. Frontend (`web/package.json`) bog'liqliklari (Vue, CodeMirror, Inter, JetBrains Mono ...) o'z litsenziyalari bilan npm paketlarida; Inter va JetBrains Mono shriftlari SIL Open Font License 1.1.
+Yangilash: `npm i chai@4 lodash crypto-js dayjs moment ajv@6 tv4` va yuqoridagi fayllarni nusxalash (`docs/adr/0007-script-sandbox.md`), so'ng ushbu jadvalni yangilang. Frontend (`web/package.json`) bog'liqliklari (Vue, CodeMirror, Inter, JetBrains Mono ...) o'z litsenziyalari bilan npm paketlarida; Inter va JetBrains Mono shriftlari SIL Open Font License 1.1.
 
 ---
 
@@ -177,3 +179,40 @@ OTHER DEALINGS IN THE SOFTWARE.
 ## Test fixture'lari
 
 `tests/fixtures/postman/*.json` — Postman'ning ommaviy namunalari (postmanlabs/postman-collection-transformer, newman, newman-reporter-remote, node-doc-kube; Apache-2.0). Faqat muvofiqlik testlarida ishlatiladi, ilova bilan tarqatilmaydi.
+
+---
+
+## ajv
+
+The MIT License (MIT)
+
+Copyright (c) 2015-2017 Evgeny Poberezkin
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+---
+
+## tv4
+
+Author: Geraint Luff and others
+Year: 2013
+
+This code is released into the "public domain" by its author(s).  Anybody may use, alter and distribute the code without restriction.  The author makes no guarantees, and takes no liability of any kind for use of this code.
+
+If you find a bug or make an improvement, it would be courteous to let the author know, but it is not compulsory.

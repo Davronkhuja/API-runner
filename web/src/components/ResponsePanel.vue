@@ -154,6 +154,10 @@ const copy = () => { navigator.clipboard?.writeText(text.value); showToast('Nusx
     <span style="font-size:var(--fs-md)">«Yuborish» tugmasini yoki <span class="kbd">⌘</span> + <span class="kbd">↵</span> ni bosing</span>
   </div>
   <div v-else-if="r.loading" class="empty-state state-loading" role="status" data-testid="resp-loading"><span class="spinner" aria-hidden="true" /><strong>Yuborilmoqda…</strong></div>
+  <div v-else-if="r.cancelled" class="empty-state" role="status" data-testid="resp-cancelled">
+    <Icon name="x" :size="34" /><strong>So'rov bekor qilindi</strong>
+    <span style="font-size:var(--fs-md)">Javob kutilmadi. Server so'rovni bekor qilishdan oldin qabul qilgan bo'lishi mumkin.</span>
+  </div>
   <div v-else data-testid="resp-panel" style="display:flex;flex-direction:column">
     <div class="rp-bar" data-testid="resp-bar">
       <button :class="{ on: view === 'body' }" data-testid="rp-body-tab" @click="view = 'body'">Body</button>

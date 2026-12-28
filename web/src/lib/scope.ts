@@ -1,4 +1,5 @@
 /** O'zgaruvchi scope'lari (Postman tartibi, past → yuqori): Global < Collection < Papka(lar) < Environment [< Data < Local — bajarilish paytida]. */
+import { authHeaderRow } from './authheader'
 import { useTree } from '../stores/tree'
 import { useWorkspace } from '../stores/workspace'
 import { isFolder, type Collection, type FolderItem, type TreeItem } from '../types/model'
@@ -78,6 +79,7 @@ export const effectiveAuth = (a: AuthDraft, ref: string | null) => resolveAuth(a
 
 /** Yuborishdan oldin async tayyorgarlik: OAuth token (olish/yangilash). Xato bo'lsa Error tashlaydi. */
 export async function prepareAuth(d: RequestDraft, ref: string | null, extraVars: Record<string, string> = {}) {
+  if (authHeaderRow(d.headers)) return
   const a = effectiveAuth(d.auth, ref)
   if (a.type === 'oauth2') await ensureToken(a, { ...flatVars(ref), ...extraVars })
 }
@@ -86,6 +88,8 @@ export async function prepareAuth(d: RequestDraft, ref: string | null, extraVars
 export function specFor(d: RequestDraft, ref: string | null, extraVars: Record<string, string> = {}) {
   const spec = specFromDraft(d, { ...flatVars(ref), ...extraVars })
   Object.assign(spec, mergeSettings(useWorkspace().settings, d.settings))
+  // Qo'lda yozilgan Authorization header'i ustun (Postman kabi): Auth tabi bu holda yuborilmaydi, ikki marta ketmaydi
+  if (authHeaderRow(d.headers)) { spec.authorization = ''; return spec }
   const a = effectiveAuth(d.auth, ref)
   spec.authorization = authHeader(a)
   if (a.type === 'apikey' || a.type === 'digest' || a.type === 'awsv4' || a.type === 'jwt' || a.type === 'hawk' || a.type === 'ntlm') spec.auth_config = { type: a.type, ...a.cfg }

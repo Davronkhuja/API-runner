@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** So'rov sozlamalari formasi. `fallback` berilsa (so'rov darajasi) "Sukut" shu global qiymatni ko'rsatadi. */
-import type { ReqSettings } from '../lib/settings'
+import { DEFAULT_TIMEOUT, type ReqSettings } from '../lib/settings'
 
 const props = defineProps<{ model: ReqSettings; fallback?: ReqSettings; prefix?: string }>()
 const emit = defineEmits<{ change: [] }>()
@@ -13,7 +13,7 @@ const eff = (k: BoolKey) => (props.fallback?.[k] ?? DEFAULTS[k]) ? 'yoqilgan' : 
 const bget = (k: BoolKey) => (props.model[k] === undefined ? '' : String(props.model[k]))
 function bset(k: BoolKey, v: string) { if (v === '') delete props.model[k]; else props.model[k] = v === 'true'; emit('change') }
 function tset(k: keyof ReqSettings, v: string) { if (v === '') delete props.model[k]; else (props.model as any)[k] = v; emit('change') }
-function mset(v: string) { if (v === '' || Number.isNaN(Number(v))) delete props.model.max_redirects; else props.model.max_redirects = Math.max(0, Math.floor(Number(v))); emit('change') }
+function nset(k: 'max_redirects' | 'timeout', v: string) { if (v === '' || Number.isNaN(Number(v))) delete props.model[k]; else props.model[k] = Math.max(0, Math.floor(Number(v))); emit('change') }
 </script>
 
 <template>
@@ -25,7 +25,11 @@ function mset(v: string) { if (v === '' || Number.isNaN(Number(v))) delete props
     </tr>
     <tr>
       <td class="muted">Maks. redirect'lar</td>
-      <td><input type="number" min="0" max="50" :value="model.max_redirects ?? ''" :placeholder="String(fallback?.max_redirects ?? 20)" :data-testid="id('max_redirects')" style="width:100px" @input="mset(($event.target as HTMLInputElement).value)"></td>
+      <td><input type="number" min="0" max="50" :value="model.max_redirects ?? ''" :placeholder="String(fallback?.max_redirects ?? 20)" :data-testid="id('max_redirects')" style="width:100px" @input="nset('max_redirects', ($event.target as HTMLInputElement).value)"></td>
+    </tr>
+    <tr>
+      <td class="muted">Timeout, s (0 — cheklanmagan)</td>
+      <td><input type="number" min="0" max="3600" :value="model.timeout ?? ''" :placeholder="String(fallback?.timeout ?? DEFAULT_TIMEOUT)" :data-testid="id('timeout')" aria-label="Timeout, s" style="width:100px" @input="nset('timeout', ($event.target as HTMLInputElement).value)"></td>
     </tr>
     <tr v-for="[k, label, ph] in TEXTS" :key="k">
       <td class="muted">{{ label }}</td>
