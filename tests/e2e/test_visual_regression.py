@@ -2,6 +2,7 @@
 
 Yangilash (ataylab dizayn o'zgargach):  UPDATE_BASELINE=1 python3 -m pytest tests/e2e/test_visual_regression.py
 Taqqoslash: kanal farqi >24 bo'lgan piksellar ulushi ≤0.15% (shrift antialiasing farqi uchun). Javoblar `page.route` bilan qotirilgan, versiya/vaqt yashirilgan.
+Baseline'lar muallif Mac'ida olingan. Boshqa mashinada (CI): tools/visual_check.sh — bazaviy commit shu yerda chizilib solishtiriladi.
 """
 import io
 import json
@@ -13,7 +14,8 @@ from PIL import Image, ImageChops
 from playwright.sync_api import expect
 
 ROOT = Path(__file__).resolve().parents[2]
-BASE = ROOT / "docs" / "screenshots" / "baseline"
+BASE = Path(os.environ.get("BASELINE_DIR") or ROOT / "docs" / "screenshots" / "baseline")
+CHANGED = set(filter(None, os.environ.get("BASELINE_CHANGED", "").split(",")))        # ataylab o'zgargan ekranlar: eski commit bilan solishtirib bo'lmaydi
 T = lambda p, t: p.locator(f"[data-testid={t}]")  # noqa: E731
 UPDATE = bool(os.environ.get("UPDATE_BASELINE"))
 BODY = json.dumps({"applicant": {"pinfl": "30501900000000", "name": "Ali"}, "items": [{"id": i, "code": f"C-{i:03d}", "ok": i % 2 == 0} for i in range(6)]}, indent=2)
@@ -64,9 +66,11 @@ def snap(page, name):
     page.mouse.move(2, 2)
     got = Image.open(io.BytesIO(page.screenshot())).convert("RGB")
     path = BASE / page.theme / f"{name}.png"
+    if name in CHANGED:
+        return
     if UPDATE or not path.exists():
         if not UPDATE:
-            pytest.fail(f"Baseline yo'q: {path.relative_to(ROOT)} (UPDATE_BASELINE=1 bilan yarating)")
+            pytest.fail(f"Baseline yo'q: {path} (UPDATE_BASELINE=1 bilan yarating)")
         path.parent.mkdir(parents=True, exist_ok=True)
         got.save(path, optimize=True)
         return

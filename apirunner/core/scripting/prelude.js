@@ -32,13 +32,14 @@
   const unsupported = what => warnOnce(what, `⚠ ${what} — bu sandbox'da qo'llab-quvvatlanmaydi (e'tiborsiz qoldirildi)`);
 
   /* ───────── lazy kutubxonalar ───────── */
-  const libSources = { chai: 'chai', _: 'lodash', CryptoJS: 'crypto-js', dayjs: 'dayjs', moment: 'moment' };
+  const libSources = { chai: 'chai', _: 'lodash', CryptoJS: 'crypto-js', dayjs: 'dayjs', moment: 'moment', Ajv: 'ajv', tv4: 'tv4' };
   const loaded = {};
   const loadLib = name => {
     if (loaded[name]) return;
     loaded[name] = true;
     for (const g in libSources) if (libSources[g] === name) delete G[g];
     (0, eval)(G.__LIBS[name]);
+    if (name === 'chai') G.chai.use(schemaPlugin);
   };
   Object.keys(libSources).forEach(g => {
     Object.defineProperty(G, g, {
@@ -47,6 +48,24 @@
       set(v) { Object.defineProperty(G, g, { value: v, writable: true, configurable: true, enumerable: false }); },
     });
   });
+
+  /* ───────── JSON Schema (ajv 6 — Postman bilan bir xil avlod) ───────── */
+  const metaSchema = draft => (0, eval)(G.__LIBS['json-schema-draft-' + draft]);
+  /** Xatolar matni yoki null (mos). Sxemaning o'zi noto'g'ri bo'lsa ajv xato tashlaydi — test yiqiladi, jim o'tib ketmaydi. */
+  const schemaErrors = (schema, data, options) => {
+    const uri = schema && typeof schema.$schema === 'string' ? schema.$schema : '';
+    const draft = /draft-04/.test(uri) ? '04' : /draft-06/.test(uri) ? '06' : '';
+    const ajv = new G.Ajv(Object.assign({ allErrors: true, logger: false }, draft === '04' ? { schemaId: 'id' } : {}, options));
+    if (draft) ajv.addMetaSchema(metaSchema(draft));
+    return ajv.validate(schema, data) ? null : ajv.errorsText(ajv.errors, { dataVar: 'data' });
+  };
+  /** `pm.expect(obj).to.have.jsonSchema(schema)` — Postman chai kengaytmasi. */
+  const schemaPlugin = c => {
+    c.Assertion.addMethod('jsonSchema', function (schema, options) {
+      const errs = schemaErrors(schema, this._obj, options);
+      this.assert(errs === null, 'expected data to satisfy schema but found following errors: ' + errs, 'expected data to not satisfy schema');
+    });
+  };
 
   /* ───────── polyfill'lar ───────── */
   const b64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=';
@@ -250,7 +269,12 @@
       ok(val === undefined ? exists : JSON.stringify(cur) === JSON.stringify(val), `expected json body to have '${path}'${val !== undefined ? ' = ' + JSON.stringify(val) + ' but got ' + JSON.stringify(cur) : ''}`, `expected json body not to have '${path}'${val !== undefined ? ' = ' + JSON.stringify(val) : ''}`);
       return A;
     };
-    A.jsonSchema = () => { unsupported("pm.response.to.have.jsonSchema (tv4/ajv yo'q)"); return A; };
+    A.jsonSchema = (schema, options) => {
+      let j; try { j = res.json(); } catch (e) { fail('expected response body to be JSON'); }
+      const errs = schemaErrors(schema, j, options);
+      ok(errs === null, 'expected data to satisfy schema but found following errors: ' + errs, 'expected data to not satisfy schema');
+      return A;
+    };
     return A;
   };
 
@@ -345,8 +369,8 @@
   G.xml2Json = x => parseXml(String(x), false);
 
   /* ───────── require ───────── */
-  const MODS = { lodash: () => G._, 'crypto-js': () => G.CryptoJS, moment: () => G.moment, chai: () => G.chai, dayjs: () => G.dayjs, uuid: () => uuid, xml2js: () => xml2js, atob: () => G.atob, btoa: () => G.btoa };
-  const UNSUPPORTED = ['cheerio', 'ajv', 'tv4', 'postman-collection', 'csv-parse/lib/sync', 'csv-parse', 'buffer', 'util', 'url', 'path', 'fs', 'crypto', 'events', 'os', 'child_process', 'http', 'https', 'stream', 'zlib', 'querystring', 'assert', 'node-forge', 'jsrsasign', 'sync-request'];
+  const MODS = { lodash: () => G._, 'crypto-js': () => G.CryptoJS, moment: () => G.moment, chai: () => G.chai, dayjs: () => G.dayjs, uuid: () => uuid, xml2js: () => xml2js, atob: () => G.atob, btoa: () => G.btoa, ajv: () => G.Ajv, tv4: () => G.tv4 };
+  const UNSUPPORTED = ['cheerio', 'postman-collection', 'csv-parse/lib/sync', 'csv-parse', 'buffer', 'util', 'url', 'path', 'fs', 'crypto', 'events', 'os', 'child_process', 'http', 'https', 'stream', 'zlib', 'querystring', 'assert', 'node-forge', 'jsrsasign', 'sync-request'];
   G.require = name => {
     name = String(name);
     if (MODS[name]) return MODS[name]();
@@ -408,7 +432,7 @@
       G.responseHeaders = new Proxy(h, { get: (t, p) => { if (p in t) return t[p]; const k = Object.keys(t).find(x => x.toLowerCase() === String(p).toLowerCase()); return k ? t[k] : undefined; }, has: (t, p) => Object.keys(t).some(x => x.toLowerCase() === String(p).toLowerCase()) });
     }
   };
-  ['tv4', 'cheerio', '$', 'jQuery'].forEach(n => Object.defineProperty(G, n, { configurable: true, get() { unsupported(n); return noopProxy; } }));
+  ['cheerio', '$', 'jQuery'].forEach(n => Object.defineProperty(G, n, { configurable: true, get() { unsupported(n); return noopProxy; } }));
 
   /* ───────── host API (Python chaqiradi) ───────── */
   G.__init = json => {

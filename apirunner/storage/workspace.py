@@ -15,6 +15,7 @@ import re
 from . import model
 from .atomic import atomic_write_json
 from .lock import WorkspaceLock
+from .vault import PREFIX, get_vault
 
 CURRENT_SCHEMA = 3
 
@@ -30,8 +31,10 @@ class Conflict(RuntimeError):
 
 
 class Workspace:
-    def __init__(self, root):
+    def __init__(self, root, vault=None):
         self.root = os.path.abspath(root)
+        self.vault = vault or get_vault()                          # `type: secret` qiymatlar diskka shifrlab yoziladi
+        self.sealing = True
         os.makedirs(self.root, exist_ok=True)
         self.lock = WorkspaceLock(os.path.join(self.root, ".lock"))
         for sub in ("collections", "environments", "imports"):
@@ -43,6 +46,7 @@ class Workspace:
             self._write(self._p("workspace.json"), {"version": model.MODEL_VERSION, "schemaVersion": CURRENT_SCHEMA})
         if not os.path.exists(self._p("globals.json")):
             self._write(self._p("globals.json"), model.new_globals())
+        self.load_sealing()
 
     # ── yordamchi ──
     def _p(self, *parts):
@@ -54,14 +58,21 @@ class Workspace:
             raise NotFound(i)
         return i
 
-    @staticmethod
-    def _write(path, data):
-        atomic_write_json(path, data)   # tmp -> fsync -> os.replace (yarim yozilgan fayl qolmaydi)
+    def _write(self, path, data):
+        atomic_write_json(path, self.vault.seal(data) if self.sealing else data)   # tmp -> fsync -> os.replace (yarim yozilgan fayl qolmaydi)
 
-    @staticmethod
-    def _read(path):
+    def _read(self, path):
         with open(path, "r", encoding="utf-8") as f:
-            return json.load(f)
+            text = f.read()
+        doc = json.loads(text)
+        return self.vault.open(doc) if PREFIX in text else doc
+
+    def load_sealing(self):
+        self.sealing = self.meta().get("secrets_storage") != "plain"
+
+    def set_sealing(self, on):
+        self.update_meta(secrets_storage="keychain" if on else "plain")
+        self.sealing = on
 
     # ── meta ──
     def meta(self):

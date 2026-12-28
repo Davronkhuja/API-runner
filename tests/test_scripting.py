@@ -237,9 +237,9 @@ def test_set_next_request_variants_and_skip_request_rules():
 
 
 def test_unsupported_apis_warn_loudly_and_do_not_throw():
-    r = run("pm.visualizer.set('<b>x</b>'); pm.vault.get('k'); const j = pm.cookies.jar(); $; tv4.validate({}, {}); pm.nothingHere.deep.chain();")
+    r = run("pm.visualizer.set('<b>x</b>'); pm.vault.get('k'); const j = pm.cookies.jar(); $; pm.nothingHere.deep.chain();")
     texts = " ".join(l["text"] for l in r.logs)
-    for what in ("pm.visualizer", "pm.vault", "tv4", "pm.nothingHere"):
+    for what in ("pm.visualizer", "pm.vault", "pm.nothingHere"):
         assert what in texts, texts
     assert all(l["level"] == "warn" for l in r.logs) and not r.errors
 
@@ -338,3 +338,43 @@ def test_limits_from_meta_are_clamped():
     l = Limits.from_meta({"script_limits": {"timeout_ms": 1, "memory_mb": 99999, "max_requests": "7", "bogus": 1}})
     assert (l.timeout_ms, l.memory_mb, l.max_requests) == (100, 1024, 7)
     assert Limits.from_meta({"script_limits": {"timeout_ms": "x"}}).timeout_ms == 10000
+
+
+# ── JSON Schema (v3.0.4) ──
+SCHEMA = "const S = {type:'object', required:['id'], properties:{id:{type:'integer'}}};"
+D04 = "{$schema:'http://json-schema.org/draft-04/schema#', type:'object', properties:{id:{type:'number', minimum:1, exclusiveMinimum:true}}}"
+
+
+def schema_test(code, body='{"id": 1}'):
+    r = run(SCHEMA + "pm.test('t', () => { " + code + " });", response={**RESP, "body": body})
+    assert not r.errors, r.errors
+    return r.tests[0]
+
+
+@pytest.mark.parametrize("code", [
+    "pm.response.to.have.jsonSchema(S)", "pm.response.to.not.have.jsonSchema({type:'array'})", "pm.expect({id: 5}).to.have.jsonSchema(S)", "pm.expect({id: 'x'}).to.not.have.jsonSchema(S)",
+    "pm.expect({id: 2}).to.have.jsonSchema(" + D04 + ")", "pm.response.to.have.jsonSchema({$schema:'http://json-schema.org/draft-06/schema#', type:'object'})",
+    "pm.response.to.have.jsonSchema({$schema:'http://json-schema.org/draft-07/schema#', type:'object'})",
+    "const Ajv = require('ajv'); const a = new Ajv(); if (!a.validate(S, {id: 1}) || a.validate(S, {})) throw new Error('ajv')",
+    "if (!tv4.validate({id: 1}, S) || require('tv4').validate({}, S)) throw new Error('tv4')",
+])
+def test_json_schema_passes(code):
+    t = schema_test(code)
+    assert t["passed"], t
+
+
+@pytest.mark.parametrize("code,msg", [
+    ("pm.response.to.have.jsonSchema({type:'object', required:['name'], properties:{id:{type:'string'}}})", ["name", "data.id should be string"]),      # hamma xatolar birga
+    ("pm.response.to.not.have.jsonSchema(S)", ["to not satisfy schema"]),
+    ("pm.expect({id: 'x'}).to.have.jsonSchema(S)", ["data.id should be integer"]),
+    ("pm.expect({id: 1}).to.have.jsonSchema(" + D04 + ")", ["should be > 1"]),
+    ("pm.response.to.have.jsonSchema({$schema:'https://json-schema.org/draft/2020-12/schema', type:'object'})", ["2020-12"]),                          # qo'llanmaydigan draft jim o'tib ketmaydi
+])
+def test_json_schema_failure_fails_the_test(code, msg):
+    t = schema_test(code)
+    assert not t["passed"] and all(m in t["error"]["message"] for m in msg), t
+
+
+def test_json_schema_on_non_json_response_fails():
+    t = schema_test("pm.response.to.have.jsonSchema(S)", body="<html>")
+    assert not t["passed"] and "JSON" in t["error"]["message"]

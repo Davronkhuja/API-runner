@@ -3,6 +3,8 @@ import os
 import sys
 
 os.environ["APIRUNNER_TESTING"] = "1"      # create_app() faqat aniq (tmp) yo'llar bilan ishlaydi
+import ipaddress
+import socket
 import threading
 
 import pytest
@@ -13,6 +15,42 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 from apirunner.app import create_app  # noqa: E402
+
+# ── testlarda tashqi tarmoq yo'q ──
+# Testlar (va ular ichidagi server) faqat shu kompyuterga ulanadi: haqiqiy serverga tasodifan so'rov ketmasin, natija internetga bog'liq bo'lmasin.
+for _k in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"):
+    os.environ.pop(_k, None)
+_real_getaddrinfo, _real_connect, _real_connect_ex = socket.getaddrinfo, socket.socket.connect, socket.socket.connect_ex
+
+
+def _is_local(host):
+    host = host.decode() if isinstance(host, bytes) else host
+    if host in (None, "", "localhost", socket.gethostname()):
+        return True
+    try:
+        ip = ipaddress.ip_address(host.split("%")[0])
+        return ip.is_loopback or ip.is_unspecified
+    except ValueError:
+        return False
+
+
+def _guard_getaddrinfo(host, *a, **kw):
+    if not _is_local(host):
+        raise socket.gaierror(socket.EAI_NONAME, f"testlarda tashqi tarmoq bloklangan: {host}")
+    return _real_getaddrinfo(host, *a, **kw)
+
+
+def _guarded(real):
+    def connect(self, address):
+        if self.family in (socket.AF_INET, socket.AF_INET6) and not _is_local(address[0]):
+            raise ConnectionRefusedError(f"testlarda tashqi tarmoq bloklangan: {address[0]}")
+        return real(self, address)
+    return connect
+
+
+socket.getaddrinfo = _guard_getaddrinfo
+socket.socket.connect = _guarded(_real_connect)
+socket.socket.connect_ex = _guarded(_real_connect_ex)
 
 TOKEN = "test-token"
 
@@ -60,8 +98,14 @@ def _build_echo_app():
     def nocontent():
         return "", 204
 
+    @app.route("/hits/<key>")
+    def hits(key):
+        return jsonify({"n": state.get("hit:" + key, 0)})
+
     @app.route("/status/<int:code>", methods=["GET", "POST", "PUT", "DELETE"])
     def status(code):
+        if request.args.get("key"):                                 # so'rov serverga necha marta yetib keldi — /hits/<key>
+            state["hit:" + request.args["key"]] = state.get("hit:" + request.args["key"], 0) + 1
         return jsonify({"code": code}), code
 
     @app.route("/text")

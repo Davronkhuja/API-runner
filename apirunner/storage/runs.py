@@ -2,12 +2,13 @@
 import json
 import time
 
-from .db import RUN_BODY_LIMIT, RUN_KEEP, connect
+from .db import RUN_BODY_BUDGET, RUN_BODY_LIMIT, RUN_KEEP, RUNS_BODY_BUDGET, connect
 
 
 class RunStore:
     def __init__(self, db):
         self.db = db            # StateDB (path va lock)
+        self._bytes = {}        # ketayotgan run'lar: saqlangan javob matnlari hajmi
 
     def _c(self):
         return connect(self.db.path)
@@ -30,19 +31,25 @@ class RunStore:
                 c.close()
 
     def add_result(self, run_id, r):
+        """Natijani yozadi, qator id'sini qaytaradi. Bitta run javoblari RUN_BODY_BUDGET dan oshsa, keyingi matnlar saqlanmaydi (natijaning o'zi saqlanadi)."""
         body = r.get("body")
         trunc = 0
         if isinstance(body, str) and len(body) > RUN_BODY_LIMIT:
             body, trunc = body[:RUN_BODY_LIMIT], 1
         with self.db._lock:
+            used = self._bytes.get(run_id, 0)
+            if body and used + len(body) > RUN_BODY_BUDGET:
+                body, trunc = None, 1
+            self._bytes[run_id] = used + len(body or "")
             c = self._c()
             try:
                 with c:
-                    c.execute("INSERT INTO run_results(run_id, iter, seq, item_id, name, method, url, status, time, size, error, tests, resp_headers, body, body_truncated) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    rid = c.execute("INSERT INTO run_results(run_id, iter, seq, item_id, name, method, url, status, time, size, error, tests, resp_headers, body, body_truncated) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                               (run_id, r["iter"], r["seq"], r.get("id", ""), r.get("name", ""), r.get("method", ""), r.get("url", ""), str(r.get("status")), r.get("time") or 0, r.get("size") or 0,
-                               1 if r.get("error") else 0, json.dumps(r.get("tests") or [], ensure_ascii=False), json.dumps(r["resp_headers"], ensure_ascii=False) if r.get("resp_headers") is not None else None, body, trunc))
+                               1 if r.get("error") else 0, json.dumps(r.get("tests") or [], ensure_ascii=False), json.dumps(r["resp_headers"], ensure_ascii=False) if r.get("resp_headers") is not None else None, body, trunc)).lastrowid
                     if r.get("ref") and r.get("status") not in (None, "SKIPPED"):
                         c.execute("INSERT OR REPLACE INTO last_results(ref, status, time, ts) VALUES (?,?,?,?)", (r["ref"], str(r["status"]), r.get("time") or 0, time.time()))
+                    return rid
             finally:
                 c.close()
 
@@ -51,9 +58,23 @@ class RunStore:
             c = self._c()
             try:
                 with c:
-                    c.execute("UPDATE runs SET finished=?, status=?, summary=? WHERE id=?", (time.time(), status, json.dumps(summary, ensure_ascii=False), run_id))
+                    c.execute("UPDATE runs SET finished=?, status=?, summary=?, body_bytes=? WHERE id=?",
+                              (time.time(), status, json.dumps(summary, ensure_ascii=False), self._bytes.pop(run_id, 0), run_id))
+                    self._prune_bodies(c, run_id)
             finally:
                 c.close()
+
+    @staticmethod
+    def _prune_bodies(c, current):
+        """Hamma run'lar javob matnlari RUNS_BODY_BUDGET dan oshsa, eng eskilarining MATNI tozalanadi; natijalar (status, vaqt, testlar) qoladi."""
+        c.execute("UPDATE runs SET body_bytes=(SELECT COALESCE(SUM(LENGTH(body)),0) FROM run_results WHERE run_id=runs.id) WHERE body_bytes IS NULL AND id<>?", (current,))
+        total = c.execute("SELECT COALESCE(SUM(body_bytes),0) FROM runs").fetchone()[0]
+        for r in c.execute("SELECT id, body_bytes FROM runs WHERE body_bytes>0 AND id<>? ORDER BY id", (current,)).fetchall():
+            if total <= RUNS_BODY_BUDGET:
+                break
+            c.execute("UPDATE run_results SET body=NULL, body_truncated=1 WHERE run_id=? AND body IS NOT NULL", (r["id"],))
+            c.execute("UPDATE runs SET body_bytes=0 WHERE id=?", (r["id"],))
+            total -= r["body_bytes"]
 
     @staticmethod
     def _run(r):

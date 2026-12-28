@@ -9,6 +9,7 @@ from .api import admin_api, importexport_api, desktop_api, monitors_api, protoco
 from .core.jobs import JobManager
 from .proxy import ProxyManager
 from .storage.instance import InstanceLock
+from .storage.prefs_migration import upgrade_safety_meta
 from .monitor import MonitorStore, Scheduler
 from .core.run_engine import RunManager
 from .storage.cookies import CookieStore
@@ -17,7 +18,7 @@ from .mock import MockManager
 from .storage.db import StateDB
 from .storage.runs import RunStore
 from . import __version__
-from .storage import migrations
+from .storage import migrations, protect
 from .storage.registry import DEFAULT_ID, WorkspaceRegistry
 from .storage.workspace import Workspace
 
@@ -31,6 +32,8 @@ def bind_workspace(app, ws_dir, saved_file, backup_dir, upload_dir):
     result = migrations.run_all(ws, saved_file, backup_dir, __version__)       # zaxira, sonlar tekshiruvi va rollback bilan
     ext = app.extensions
     ext["workspace"] = ws
+    upgrade_safety_meta(ws)
+    app.config["SECRETS_RESULT"] = protect.seal_existing(ws, saved_file, __version__, backup_dir)      # ochiq matndagi maxfiy qiymatlar -> shifrlangan (zaxira bilan)
     if ext.get("instance"):
         ext["instance"].release()                       # workspace almashtirilganda eskisining sessiya qulfi qo'yib yuboriladi
     ext["instance"] = InstanceLock(ws.root, __version__, "desktop" if app.config.get("DESKTOP") else "server")
@@ -135,6 +138,8 @@ def main(host="127.0.0.1", port=None, open_browser_tab=True):
     print(f"  Workspace: {app.extensions['workspace'].root}")
     if app.config["MIGRATION_RESULT"]["status"] == "rolled_back":
         print("  DIQQAT: " + app.config["MIGRATION_RESULT"]["message"])
+    if app.config["SECRETS_RESULT"]["status"] == "failed":
+        print("  DIQQAT: " + app.config["SECRETS_RESULT"]["message"])
     if app.config["MIGRATION"] == "migrated":
         print("  saved_requests.json workspace'ga ko'chirildi (.bak zaxira olindi)")
     print("=" * 50)

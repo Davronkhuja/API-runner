@@ -17,6 +17,12 @@ from apirunner.app import create_app
 E2E_TOKEN = "e2e-token"
 
 
+@pytest.fixture(scope="session")
+def browser_type_launch_args(browser_type_launch_args):
+    """Brauzer ham faqat shu kompyuterga ulanadi (tests/conftest.py dagi himoyaning davomi)."""
+    return {**browser_type_launch_args, "args": [*browser_type_launch_args.get("args", []), "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1 , EXCLUDE localhost"]}
+
+
 class App:
     def __init__(self, tmp):
         self.tmp = tmp
@@ -89,7 +95,8 @@ def new_page(page, app):
 
 
 def eventually(fn, timeout=8.0, interval=0.05):
-    """Shart bajarilguncha kutadi (qat'iy sleep emas). `fn` True qaytarsa yoki AssertionError tashlamasa — tayyor."""
+    """Shart bajarilguncha kutadi (qat'iy sleep emas). `fn` True qaytarsa yoki AssertionError tashlamasa — tayyor.
+    KeyError/IndexError ham "hali tayyor emas": server kutilgan maydonni hali yozmagan bo'lishi mumkin."""
     import time
     end = time.monotonic() + timeout
     last = None
@@ -98,10 +105,10 @@ def eventually(fn, timeout=8.0, interval=0.05):
             r = fn()
             if r is None or r:
                 return
-        except AssertionError as e:
+        except (AssertionError, KeyError, IndexError) as e:
             last = e
         time.sleep(interval)
-    raise AssertionError(f"shart {timeout}s ichida bajarilmadi" + (f": {last}" if last else ""))
+    raise AssertionError(f"shart {timeout}s ichida bajarilmadi" + (f": {last!r}" if last else ""))
 
 
 def set_body_mode(page, mode):

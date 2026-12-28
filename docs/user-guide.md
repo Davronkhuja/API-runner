@@ -30,6 +30,8 @@ Birinchi ochilishda qisqa **tanishtiruv** chiqadi (3 qadam, «O'tkazib yuborish�
 
 ![So'rov va javob](img/editor-simple-response.png)
 
+Javob kechiksa **Bekor qilish** tugmasi chiqadi. Kutish chegarasi — Settings → «Timeout, s» (sukut 30, `0` — cheklanmagan), hamma so'rovlar uchun: Sozlamalar → So'rov.
+
 Bo'limlar: **Params**, **Headers**, **Auth** (Bearer, Basic, API Key, JWT, Digest, OAuth 2.0, Hawk, AWS SigV4, NTLM va boshqalar; collection/papkadan meros), **Body** (JSON, matn, form-data, urlencoded, binary, GraphQL), **Scripts**, **Settings** (timeout, redirect, SSL va h.k.).
 
 ![Params](img/heavy-params.png)
@@ -37,10 +39,12 @@ Bo'limlar: **Params**, **Headers**, **Auth** (Bearer, Basic, API Key, JWT, Diges
 
 **Javob:** status, vaqt, hajm; Pretty/Raw/Preview; qidiruv; JSONPath filtri; Headers, Cookies, Tests tablari; 10 MB gacha JSON qotmasdan ko'rsatiladi (virtual scroll). Javobni faylga saqlash, **Example** sifatida saqlash mumkin.
 
-Yozuvchi so'rovlar (POST/PUT/PATCH/DELETE) test/dev bo'lmagan host'ga (hujjat.uz va h.k.) yoki Prod muhitga yuborilganda tasdiq so'raladi. **Runner** sukut bo'yicha faqat GET/HEAD/OPTIONS ni belgilaydi; yozuvchi metod tanlansa har doim «RunGuard» dialogi (host'lar ro'yxati, tasdiq so'zi) chiqadi. Test/dev host'lar ro'yxati — Sozlamalar → Xavfsizlik.
+Yagona so'rov tasdiqsiz yuboriladi (sukut). Xohlasangiz Sozlamalar → Xavfsizlik'da «DELETE tasdig'i» ni yoqing: faqat DELETE, faqat Prod muhit yoki «prod» deb belgilangan host uchun; dialogda «boshqa so'ramaslik» tanlash mumkin. **Runner** sukut bo'yicha faqat GET/HEAD/OPTIONS ni belgilaydi; yozuvchi metod tanlansa har doim «RunGuard» dialogi (host'lar ro'yxati, tasdiq so'zi) chiqadi. Test/dev host'lar ro'yxati — Sozlamalar → Xavfsizlik.
 
 ## 4. O'zgaruvchilar va muhitlar
 `{{nom}}` — URL, header, body va auth'da. Yozishni `{{` bilan boshlasangiz, avtoto'ldirish chiqadi. Doira (scope): global → collection → muhit → lokal. Muhit o'zgaruvchisida **Initial** va **Current** qiymat bor (eksportga faqat Initial ketadi; Secret turidagilar yashiriladi).
+
+**Maxfiy qiymatlar (macOS):** turi «secret» bo'lgan o'zgaruvchi diskda shifrlanadi, kaliti macOS Keychain'da. Yuqorida «maxfiy qiymat ochilmadi» chiqsa, Keychain qulfini ochib «Qayta urinish»ni bosing. Boshqa kompyuterga o'tkazish: Sozlamalar → «Workspace zaxirasi», maxfiy qiymatlar va parol bilan. Auth tabida ham `{{token}}` ishlating: u yerga bevosita yozilgan token shifrlanmaydi.
 
 ![Muhit](img/env-tab.png)
 ![Quick look](img/env-eye.png)
@@ -55,11 +59,11 @@ Matnni belgilab **«Set as variable»** bilan o'zgaruvchi yarating. Dinamik: `{{
 ![Example'lar](img/tree-examples.png)
 - **Docs paneli:** so'rov/papka/collection tavsifi Markdown'da (xavfsiz render: xom HTML o'tmaydi).
 ![Docs](img/docs-panel.png)
-- **Tarix:** har yuborilgan so'rov; kengaytirilgan tarixda javoblarni solishtirish (diff).
+- **Tarix:** har yuborilgan so'rov; kengaytirilgan tarixda javoblarni solishtirish (diff). Token va parollar tarixga yozilmaydi (`******`): ochilganda saqlangan so'rovdan tiklanadi, bo'lmasa qayta kiritiladi.
 ![Tarix](img/history-drawer.png)
 
 ## 6. Collection Runner (CSV bilan)
-Collection yoki papka menyusi → **Runner**: iteratsiyalar soni, **CSV/JSON ma'lumot fayli** (har qator — bitta iteratsiya, ustun nomi = o'zgaruvchi), kechikish, qayta urinish, xatoda to'xtash. 10 000 qatorli CSV bilan ham UI barqaror ishlaydi.
+Collection yoki papka menyusi → **Runner**: iteratsiyalar soni, **CSV/JSON ma'lumot fayli** (har qator — bitta iteratsiya, ustun nomi = o'zgaruvchi), kechikish, qayta urinish (faqat tarmoq xatosi, 429 va 5xx da; sukut bo'yicha faqat GET/HEAD/OPTIONS), xatoda to'xtash. 10 000 qatorli CSV bilan ham UI barqaror ishlaydi.
 
 ![Runner natijalari](img/runner-results.png)
 

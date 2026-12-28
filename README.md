@@ -79,6 +79,17 @@ Node.js kerak emas — frontend build natijasi (`apirunner/static/app/`) repoga 
 2. Kerak bo'lsa **Params**, **Headers**, **Auth** yoki **Body** tablarini to'ldiring
 3. **▶ RUN** tugmasini bosing
 
+### v3.0.5: maxfiy qiymatlar Keychain bilan
+- «Secret» turidagi o'zgaruvchilar diskda shifrlangan, kaliti macOS Keychain'da; mavjudlari zaxira olinib o'zi ko'chadi. Batafsil: `docs/adr/0012-secrets-keychain.md`.
+- Eski versiyaga qaytishdan oldin: `python3 -m apirunner secrets off`.
+
+### v3.0.4: so'rov aniqligi va maxfiylik
+- Takroriy parametrlar (`?id=1&id=2`) va GET body to'liq yuboriladi; «Bekor qilish» tugmasi va timeout sozlamasi.
+- Retry sukut bo'yicha faqat GET/HEAD/OPTIONS uchun, faqat tarmoq xatosi, 429 va 5xx da.
+- Tarixda token va parollar yashiriladi; `state.db` faqat sizga ochiq (`0600`).
+- Skriptlarda JSON Schema: `pm.response.to.have.jsonSchema(schema)`.
+- CI: `.github/workflows/ci.yml` (testlar va vizual regressiya; lokal: `tools/visual_check.sh`).
+
 ### Bosqich 8 (v3.0.0): sayqal va sifat
 - **To'liq o'zbekcha qo'llanma:** [docs/user-guide.md](docs/user-guide.md) (skrinshotlar bilan).
 - **Klaviatura yorliqlari:** `?` tugmasi; birinchi ishga tushirishda qisqa tanishtiruv.

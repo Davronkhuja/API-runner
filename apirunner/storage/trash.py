@@ -7,7 +7,6 @@ import time
 import uuid
 
 from . import model, tree_ops
-from .atomic import atomic_write_json  # noqa: F401  (workspace bilan bir xil yozuv)
 
 RETENTION_DAYS = 30
 KINDS = ("item", "collection", "environment", "workspace")
@@ -32,7 +31,7 @@ class Trash:
         tid = uuid.uuid4().hex
         t = self.now()
         doc = {"id": tid, "kind": kind, "name": name, "deleted_at": t, "expires_at": t + RETENTION_DAYS * 86400, "origin": origin, "payload": payload}
-        atomic_write_json(os.path.join(self.dir, tid + ".json"), doc)
+        self.ws._write(os.path.join(self.dir, tid + ".json"), doc)              # workspace bilan bir xil yozuv (atomik, maxfiylar shifrlangan)
         return tid
 
     def add_item(self, col, item_id, shallow=False):

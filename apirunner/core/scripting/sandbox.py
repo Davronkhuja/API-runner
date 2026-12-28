@@ -20,7 +20,8 @@ except ImportError:                     # pragma: no cover - muhitga bog'liq
     quickjs = None
 
 HERE = Path(__file__).resolve().parent
-LIB_FILES = {"chai": "chai.js", "lodash": "lodash.min.js", "crypto-js": "crypto-js.js", "dayjs": "dayjs.min.js", "moment": "moment.min.js"}
+LIB_FILES = {"chai": "chai.js", "lodash": "lodash.min.js", "crypto-js": "crypto-js.js", "dayjs": "dayjs.min.js", "moment": "moment.min.js",
+             "ajv": "ajv.min.js", "tv4": "tv4.js", "json-schema-draft-04": "json-schema-draft-04.js", "json-schema-draft-06": "json-schema-draft-06.js"}
 INSTALL_HINT = "pip install quickjs-ng   (yoki: .venv/bin/python -m pip install -r requirements-scripts.txt)"
 _cache = {}
 _cache_lock = threading.Lock()

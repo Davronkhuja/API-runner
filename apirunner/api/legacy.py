@@ -5,11 +5,12 @@ Ma'lumot workspace'dagi "saved" collection'da turadi; eski tekis format shu dara
 import json
 import os
 import queue as queue_module
+import threading
 import uuid
 
 from flask import Blueprint, Response, current_app, jsonify, request, stream_with_context
 
-from ..core.engine import ExecContext, execute  # noqa: F401
+from ..core.engine import CancelToken, ExecContext, execute  # noqa: F401
 from ..core.scripted import Services, run_item
 from ..storage import files, model
 from ..storage.migrate import LEGACY_COLLECTION_ID, LEGACY_COLLECTION_NAME
@@ -275,24 +276,60 @@ def _store_response(res):
     return extra
 
 
+_inflight = {}                       # {request_id: CancelToken} — hozir ketayotgan yakka so'rovlar
+_inflight_lock = threading.Lock()
+MAX_REQUEST_ID = 64
+
+
+def _request_id(value):
+    return value if isinstance(value, str) and 0 < len(value) <= MAX_REQUEST_ID else None
+
+
+@bp.post("/run_one/cancel")
+def cancel_one():
+    """{request_id} — ketayotgan yakka so'rovni bekor qiladi. `/run_one` darhol `cancelled: true` bilan qaytadi."""
+    rid = _request_id((request.get_json(silent=True) or {}).get("request_id"))
+    with _inflight_lock:
+        token = _inflight.get(rid) if rid else None
+    if token is None:
+        return jsonify({"ok": False}), 404
+    token.cancel()
+    return jsonify({"ok": True})
+
+
 @bp.post("/run_one")
 def run_one():
+    rid = _request_id((request.get_json(silent=True) or {}).get("request_id"))
+    token = CancelToken()
+    if rid:
+        with _inflight_lock:
+            _inflight[rid] = token
+    try:
+        return _run_one(token)
+    finally:
+        if rid:
+            with _inflight_lock:
+                _inflight.pop(rid, None)
+
+
+def _run_one(token):
     cfg = request.get_json(silent=True) or {}
     if not (cfg.get("url") or "").strip():
         return jsonify({"error": "no url"}), 400
-    spec = files.resolve_spec(dict(cfg, url=cfg["url"].strip(), timeout=cfg.get("timeout") or 30), current_app.extensions["workspace"].root)
+    spec = files.resolve_spec(dict(cfg, url=cfg["url"].strip(), timeout=30 if cfg.get("timeout") in (None, "") else cfg["timeout"]), current_app.extensions["workspace"].root)
     jobs = current_app.extensions["jobs"]
     services = Services(ws=current_app.extensions["workspace"], cookies=current_app.extensions["cookies"], allowed_file_roots=jobs.allowed_file_roots)
     store = bool(cfg.get("store_response"))
     res = run_item(spec, services, scripts=cfg.get("scripts"), ref=cfg.get("ref"), row=cfg.get("row"), info=cfg.get("scripts_info"),
-                   ctx_kwargs={"keep_raw": True} if store else None)
+                   ctx_kwargs={"keep_raw": store, "cancel": token})
     extra = _store_response(res) if store else {}
-    if cfg.get('ref') and res.get('status') not in ('SKIPPED', None):
+    cancelled = res.get("error_code") == "cancelled"
+    if cfg.get('ref') and not cancelled and res.get('status') not in ('SKIPPED', None):
         try:
             current_app.extensions['runs'].record_last(cfg['ref'], 'ERR' if res['status'] == 'ERROR' else res['status'], res.get('time'))
         except Exception:  # noqa: BLE001 — oxirgi natija yozilmasa ham so'rov natijasi qaytadi
             pass
-    return jsonify({**extra,
+    return jsonify({**extra, **({"cancelled": True} if cancelled else {}),
         "status": "ERR" if res["status"] == "ERROR" else res["status"],
         "time": round(res["time"], 3), "size": res["size"], "response": res["response"],
         "resp_headers": res["resp_headers"], "url": res["url"],

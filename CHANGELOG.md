@@ -2,6 +2,60 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/). Versiyalash: SemVer (bosqich tugashi = MINOR, bosqich ichidagi funksiya/tuzatish = PATCH). Yagona manba: `apirunner/__init__.py`.
 
+## [3.0.5] — 2026-12-28 — Security: maxfiy qiymatlar Keychain kaliti bilan shifrlanadi
+### Security
+- **«Secret» turidagi o'zgaruvchilar diskda endi ochiq matnda emas** (macOS): muhitlar, Globals, collection va papka o'zgaruvchilari, Savat. Kalit macOS Keychain'da, qiymatlar fayllarda AES-256-GCM bilan shifrlangan. Ilovadagi ko'rinish va so'rovlar o'zgarmaydi.
+- **Mavjud qiymatlar birinchi ishga tushishda o'zi ko'chadi:** avval zaxira (`…_pre-keychain`), keyin yozish va qayta o'qib solishtirish; xato bo'lsa hamma fayl asl holiga qaytadi. Boshqa workspace'lar ochilganda ko'chadi.
+- **Keychain qulflangan bo'lsa qiymat yo'qolmaydi:** shifrlangan holda qoladi, so'rovga qo'yilmaydi, yuqorida ogohlantirish va «Qayta urinish» chiqadi.
+### Added
+- Sozlamalar → Xavfsizlik: maxfiy qiymatlar holati. `python3 -m apirunner secrets [status|on|off]`: holat, yoqish va o'chirish.
+### Diqqat
+- **3.0.5 dan eski versiyaga qaytishdan oldin** `python3 -m apirunner secrets off` ni yurgizing: eski versiya shifrlangan qiymatni ochmaydi.
+- **Boshqa kompyuterga o'tkazish:** workspace papkasi yoki avtomatik zaxira u yerda maxfiylarni ochmaydi. Sozlamalar → «Workspace zaxirasi» ni maxfiy qiymatlar va parol bilan oling.
+- Ko'chirishdan oldingi zaxiralarda (shu jumladan `…_pre-keychain`) qiymatlar ochiq matnda qoladi; ular avvalgidek oxirgi 20 tadan oshganda tozalanadi.
+- Shifrlanmaydi: Auth tabiga to'g'ridan-to'g'ri yozilgan token/parollar (ularni `{{o'zgaruvchi}}` ga oling), saqlangan javoblar. Linux va Windows'da avvalgidek ochiq matn.
+
+## [3.0.4] — 2026-12-28 — Fix: so'rov yuborish aniqligi, bekor qilish, maxfiylik va run hajmi
+### Fixed
+- **Takroriy parametrlar yo'qolardi:** `?id=1&id=2` yuborilganda serverga faqat `id=2` borardi. Endi hammasi, yozilgan tartibda ketadi (Hawk va AWS SigV4 imzosi ham aynan shu URL bo'yicha hisoblanadi).
+- **GET so'rovining body'si jim tashlab yuborilardi.** Endi body kiritilgan bo'lsa har qanday metodda yuboriladi (Postman kabi, masalan Elasticsearch `_search`). Body kerak bo'lmasa — Body tabida «none».
+- **Retry dublikat yozuv yaratishi mumkin edi.** Endi faqat vaqtinchalik xatoda (tarmoq, 429, 5xx) va sukut bo'yicha faqat GET/HEAD/OPTIONS takrorlanadi. Retry > 0 bo'lganda «POST/PUT/PATCH/DELETE'ni ham takrorlash» belgisi chiqadi (sukut: o'chiq).
+- **`pm.response.to.have.jsonSchema` bajarilmasdan «o'tdi» bo'lardi.** Endi haqiqiy tekshiruv (ajv 6: draft-04/06/07); `pm.expect(obj).to.have.jsonSchema()`, `require('ajv')` va `tv4` ham ishlaydi. Qo'llanmaydigan draft (2019-09, 2020-12) testni yiqitadi, jim o'tkazmaydi.
+- **Xavfsizlik sozlamalarida yozilgan matn yo'qolishi mumkin edi:** «Test host'lar» saqlanayotganda «Prod host'lar»ga (yoki aksincha) yozila boshlasa, server javobi yangi matnni o'chirardi. Endi javob faqat o'zgarmagan maydonni yangilaydi.
+### Added
+- **«Bekor qilish» tugmasi:** yakka so'rov 0,4 soniyadan uzoq davom etsa chiqadi, ulanish darhol uziladi. Bekor qilingan so'rov tarixga yozilmaydi.
+- **Timeout sozlamasi:** Sozlamalar → So'rov (global) va so'rovning Sozlamalar tabi; sukut 30 s, `0` — cheklanmagan. So'rovning o'z timeout'i Runner/Batch'da ham ustun (u yerda `0` — 600 s).
+- **CI:** har PR'da GitHub Actions — frontend, backend, e2e va vizual regressiya. Vizual tekshiruv bazaviy commit ekranlarini o'sha mashinada chizib solishtiradi (`tools/visual_check.sh`), shuning uchun Mac shart emas.
+### Security
+- **Tarixda token va parollar yashiriladi:** Authorization, maxfiy header/parametrlar, auth sozlamalari va URL'dagi login. `{{o'zgaruvchi}}` havolalari qoladi. Tarixdan ochilganda qiymat saqlangan so'rovdan tiklanadi, topilmasa ogohlantiriladi. Faqat yangi yozuvlarga tegishli: eskilari o'zgartirilmaydi (kerak bo'lsa «Tozalash…»). So'rov body'si va saqlangan javoblar yashirilmaydi.
+- `state.db` `0600`, zaxira papkalari `0700`: kompyuterdagi boshqa foydalanuvchilar o'qiy olmaydi.
+### Changed
+- **Run xotira va disk hajmi:** Runner javob matnlari xotirada ushlanmaydi (kengaytirilganda bazadan o'qiladi), Batch hodisalari 16 MB bilan cheklangan. Diskda bitta run matnlari 50 MB, hamma run'lar 300 MB gacha: oshsa eng eski run'larning faqat javob **matni** tozalanadi, natijalari (status, vaqt, testlar) qoladi. Zaxiradagi baza nusxasi bo'sh joysiz (`VACUUM INTO`).
+- **Runner/Batch GET so'rovlari ulanishni qayta ishlatadi** (har so'rovga yangi TCP/TLS ochilmaydi); yozuvchi so'rovlar avvalgidek alohida ulanishda.
+- Testlar tashqi tarmoqqa chiqa olmaydi (Python va brauzer darajasida blok); haqiqiy domenlarga so'rov yuborgan test soxta manzillarga o'tkazildi.
+- Testlar: `tests/test_safe_fixes.py`, `tests/e2e/test_safe_fixes_ui.py`, `tests/test_scripting.py` (JSON Schema).
+
+## [3.0.3] — 2026-12-25 — Fix: qo'lda yozilgan Authorization header va Basic Auth
+### Fixed
+- **Authorization ikki marta yuborilardi:** Headers'da `authorization` (kichik harf bilan) va Auth tabi birga bo'lsa, so'rovga ikkala sarlavha ketardi. Endi header nomlari katta-kichik harf farqsiz solishtiriladi va **qo'lda yozilgan header ustun** (Postman kabi): Auth bu holda yuborilmaydi.
+### Added
+- **«Auth'ga ko'chirish»:** Headers'da yoqilgan `Authorization: Basic <base64>` yoki `Bearer <token>` bo'lsa, Auth va Headers tablarida ogohlantirish chiqadi; bir bosishda token decode qilinadi (Basic → login/parol, Bearer → token, `{{o'zgaruvchi}}` saqlanadi), Auth tabiga yoziladi va header qatori olib tashlanadi.
+- **Konflikt ogohlantirishi:** Auth (o'zi yoki papkadan meros) bilan birga qo'lda Authorization header bo'lsa — «header yuboriladi, bu Auth e'tiborsiz qoldiriladi». Tanilmagan sxemalar (Digest va h.k.) uchun «Headers'ga o'tish».
+- **Basic Auth → «Tayyor tokenni joylashtirish»:** `Basic xxx` yoki faqat base64 joylashtirilsa login va parolga ajratiladi; noto'g'ri token uchun aniq xabar.
+- **Import:** cURL, Postman, HAR va Insomnia'dagi qo'lda yozilgan `Authorization` (Basic/Bearer) so'rovning Auth'iga ko'chadi (so'rovda o'z auth'i bo'lmasa; o'chirilgan qator, `{{o'zgaruvchi}}`li Basic va tanilmagan sxemalar tegilmaydi); oldindan ko'rishda nechta so'rov ko'chgani ko'rsatiladi.
+- Testlar: `lib/authheader.test.ts`, `tests/test_auth_header.py`, `tests/e2e/test_auth_header_ui.py`.
+
+## [3.0.2] — 2026-11-12 — Fix: ortiqcha ogohlantirishlar kamaytirildi
+### Changed
+- **Yagona so'rovdagi tasdiq — sukut O'CHIQ** (Postman'da yo'q; xavfli joy Runner/Batch — u yerda RunGuard o'zgarmadi). Sozlamalar → Xavfsizlik → «DELETE tasdig'i» yoqilsa ham: faqat **DELETE** (POST/PUT/PATCH kundalik ish), faqat **Prod muhit** yoki foydalanuvchi «prod» deb belgilagan host. Dialogda **«Bu host uchun boshqa so'ramaslik»** (saqlanadi) va **«Bu sessiyada boshqa so'ramaslik»** belgilari; tanlov Sozlamalar → Xavfsizlik'da ko'rinadi va qaytarib olinadi. Muhitdagi «POST/PUT/PATCH/DELETE tasdig'i» belgisi olib tashlandi.
+- **Migratsiya:** v3.0.1 dagi `safety.host_confirm` (sukut yoqiq edi) ishga tushganda o'chiriladi (`single_confirm=false`), idempotent.
+- **«Meros'ga o'tkazish» taklifi** faqat haqiqiy nomzod bo'lsa va faqat auth turi/tokeni haqiqatan o'zgarganda: o'z auth'i papkaning YANGI yoki ESKI auth'iga **aynan teng** (tur va token) so'rovlar; boshqacha auth'li so'rovlar sanalmaydi. Sukut — yengil **toast** («N ta so'rov eski tokenni ishlatyapti» + «Meros'ga o'tkazish» tugmasi, 8 s); dialog — Sozlamalar'da tanlanadi.
+- Dialogda **«Bu papka uchun boshqa so'ramaslik»**; «o'z auth'ida qoldirilgan» so'rovlar eslab qolinadi (workspace meta) va qayta taklif qilinmaydi; Sozlamalar'da ko'rinadi va qaytariladi. Overview'da kichik havola: «N ta so'rovda o'z auth'i — ko'rib chiqish».
+### Fixed
+- Sozlamalar → Xavfsizlik: ketma-ket tez o'zgartirishda (belgi + matn maydoni) oldingi saqlash javobi yangi yozilgan qiymatni bosib ketardi; saqlashlar endi navbat bilan bajariladi.
+### Added
+- Toast'da amal tugmasi; tasdiq dialogida belgilar (`askConfirmChecks`).
+
 ## [3.0.1] — 2026-11-11 — Fix: so'rov asosidagi xavfsizlik (Runner/Batch), tanishtiruv, .app workspace tanlovi
 ### Fixed
 - **KRITIK — Runner muhit turiga qarab himoyalanardi:** muhitsiz (yoki Dev) holatda butun collection (POST/PATCH/DELETE bilan) prod host'larga belgilangan holda ochilardi. Endi himoya **so'rovning o'ziga** (metod + host) qaraydi:

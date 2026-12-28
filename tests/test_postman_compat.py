@@ -156,7 +156,7 @@ def results_of(step):
 
 # ── 1. Sample Collection (newman-reporter-remote) ──
 def test_sample_collection_scripts_run_unchanged_with_set_next_request_flow(client, svc, fake):
-    cid = import_fx(client, "newman_reporter_sample.json")
+    cid = import_fx(client, "newman_reporter_sample.json", lambda d: json.loads(json.dumps(d).replace("https://postman-echo.com", fake.base)))
     eid = env(client, "local", {"host": fake.base})                                   # `{{host}}` collection o'zgaruvchisini muhit bosadi
     log = run_collection(svc, cid)
     names = [s["name"] for s in log]
