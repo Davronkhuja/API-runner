@@ -345,12 +345,14 @@ def test_late_save_response_does_not_erase_text_being_typed(app, world, page):
     page.route("**/api/workspace/meta", lambda r: r.continue_() if held else held.append(r))          # faqat birinchi saqlash ushlab turiladi
     T(page, "safety-single-confirm").check()
     T(page, "safety-prod-hosts").fill("api.company.uz")                                 # blur yo'q: `change` hali chiqmagan
-    eventually(lambda: len(held) == 1)
+    page.wait_for_timeout(200)
+    assert len(held) == 1
     held[0].continue_()
     expect(T(page, "safety-saved")).to_contain_text("✓ Saqlandi")
     expect(T(page, "safety-prod-hosts")).to_have_value("api.company.uz")
-    T(page, "safety-prod-hosts").blur()
-    eventually(lambda: app.api("GET", "/api/workspace")["meta"]["safety"]["prod_hosts"] == ["api.company.uz"])
+    with page.expect_response(lambda r: r.url.endswith("/api/workspace/meta") and r.request.method == "PUT"):        # route ishlashi uchun kutish Playwright orqali
+        T(page, "safety-prod-hosts").blur()
+    assert app.api("GET", "/api/workspace")["meta"]["safety"]["prod_hosts"] == ["api.company.uz"]
 
 
 def test_old_host_confirm_flag_is_removed_by_migration(isolated, make_client):
