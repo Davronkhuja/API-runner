@@ -8,6 +8,8 @@ import { esc, highlightJson } from '../lib/highlight'
 import { jsonPath } from '../lib/jsonpath'
 import { fmtBytes, fmtMs, showToast } from '../lib/ui'
 import Icon from './Icon.vue'
+import AiDialog from './AiDialog.vue'
+import { integrations } from '../lib/integrations'
 import { sendTab } from '../lib/actions'
 import { parseSetCookie } from '../lib/cookies'
 import { exId } from '../lib/examples'
@@ -15,6 +17,7 @@ import { openScriptAt, type ScriptResult } from '../lib/scripts'
 
 const props = defineProps<{ tab: Tab }>()
 const tree = useTree()
+const aiOpen = ref(false)
 const r = computed(() => props.tab.response)
 const view = ref<'body' | 'headers' | 'cookies' | 'tests'>('body')
 const sc = computed(() => (r.value?.scripts ?? null) as ScriptResult | null)
@@ -174,6 +177,7 @@ const copy = () => { navigator.clipboard?.writeText(text.value); showToast('Nusx
       </div>
       <span v-if="r?.example" class="muted" data-testid="rp-example-label">Namuna: {{ r.example }}</span>
       <select v-if="examples.length" class="sm" aria-label="Namunalar" data-testid="examples-select" @change="loadExample"><option value="">Namunalar ({{ examples.length }})</option><option v-for="(e, i) in examples" :key="i" :value="i">{{ e.name }}</option></select>
+      <button v-if="integrations.ai.enabled && tab.draft" class="sm" data-testid="ai-open" title="AI: test yozish yoki javobni tushuntirish" @click="aiOpen = true">AI</button>
       <button class="sm" data-testid="save-example" title="Javobni so'rovga namuna sifatida saqlash" @click="saveExample">Save as Example</button>
       <button class="ib" data-testid="rp-copy" aria-label="Javobni nusxalash" title="Nusxa" @click="copy"><Icon name="copy" :size="16" /></button>
     </div>
@@ -255,5 +259,6 @@ const copy = () => { navigator.clipboard?.writeText(text.value); showToast('Nusx
         <tr v-else-if="!shownHeaders.length"><td colspan="3" class="muted">Filtr bo'yicha header yo'q</td></tr>
       </tbody></table>
     </template>
+    <AiDialog v-if="aiOpen" :tab="tab" @close="aiOpen = false" />
   </div>
 </template>

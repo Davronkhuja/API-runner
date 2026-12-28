@@ -6,7 +6,7 @@ import { useTree } from '../stores/tree'
 import { useWorkspace } from '../stores/workspace'
 import { openRequest } from '../lib/actions'
 import { methodOf } from '../lib/draft'
-import { cmdkOpen, findOpen, wsExportOpen, importOpen, sidePanel, trashOpen, monitorOpen, proxyOpen, shortcutsOpen } from '../lib/ui'
+import { settingsSection, cmdkOpen, findOpen, wsExportOpen, importOpen, sidePanel, trashOpen, monitorOpen, proxyOpen, shortcutsOpen } from '../lib/ui'
 import { toggleTheme } from '../lib/theme'
 import { isFolder, type RequestItem, type TreeItem } from '../types/model'
 import Icon from './Icon.vue'
@@ -33,6 +33,7 @@ const requests = computed<Hit[]>(() => {
 const others = computed<Hit[]>(() => [
   { key: 'a:new', kind: 'action', label: 'Yangi so\'rov', sub: '⌘T', run: () => { tabs.openNew() } },
   { key: 'a:settings', kind: 'action', label: 'Sozlamalar', sub: '', run: () => { tabs.open('settings', 'settings', 'Sozlamalar', { permanent: true }) } },
+  { key: 'a:integrations', kind: 'action', label: 'AI va integratsiyalar', sub: 'AI, MCP, Telegram', run: () => { settingsSection.value = 's-integrations'; tabs.open('settings', 'settings', 'Sozlamalar', { permanent: true }) } },
   { key: 'a:cookies', kind: 'action', label: 'Cookie Manager', sub: '', run: () => { tabs.open('cookies', 'cookies', 'Cookie\'lar', { permanent: true }) } },
   { key: 'a:find', kind: 'action', label: 'Find & Replace', sub: 'Workspace bo\'ylab', run: () => { findOpen.value = true } },
   { key: 'a:export-ws', kind: 'action', label: 'Eksport: workspace zaxirasi (zip)', sub: '', run: () => { wsExportOpen.value = true } },

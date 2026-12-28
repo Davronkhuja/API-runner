@@ -2,7 +2,7 @@
 
 Lokal API klient (Postman'ga o'xshash): hamma ma'lumot faqat sizning kompyuteringizda. Interfeys o'zbekcha.
 
-**Mundarija:** [1. Ishga tushirish](#1-ishga-tushirish) · [2. Interfeys](#2-interfeys-bilan-tanishuv) · [3. So'rov yuborish](#3-sorov-yuborish) · [4. Muhitlar](#4-ozgaruvchilar-va-muhitlar) · [5. Collection](#5-collection-papka-example-hujjat) · [6. Runner](#6-collection-runner-csv-bilan) · [7. Import/Eksport](#7-import-va-eksport) · [8. WebSocket, SSE, GraphQL](#8-websocket-sse-va-graphql) · [9. Skriptlar](#9-skriptlar-va-console) · [10. Savat va Find&Replace](#10-savat-va-find--replace) · [11. Workspace'lar](#11-bir-nechta-workspace) · [12. Mock](#12-mock-server) · [13. Hujjat](#13-hujjat-generatsiyasi) · [14. Monitor](#14-monitor-rejalashtirilgan-runlar) · [15. Proxy](#15-proxy-capture) · [16. CLI](#16-cli-apirunner-run) · [17. Yorliqlar](#17-klaviatura-yorliqlari) · [18. Xavfsizlik](#18-xavfsizlik-va-malumotlar) · [19. Muammolar](#19-muammolarni-hal-qilish)
+**Mundarija:** [1. Ishga tushirish](#1-ishga-tushirish) · [2. Interfeys](#2-interfeys-bilan-tanishuv) · [3. So'rov yuborish](#3-sorov-yuborish) · [4. Muhitlar](#4-ozgaruvchilar-va-muhitlar) · [5. Collection](#5-collection-papka-example-hujjat) · [6. Runner](#6-collection-runner-csv-bilan) · [7. Import/Eksport](#7-import-va-eksport) · [8. WebSocket, SSE, GraphQL](#8-websocket-sse-va-graphql) · [9. Skriptlar](#9-skriptlar-va-console) · [10. Savat va Find&Replace](#10-savat-va-find--replace) · [11. Workspace'lar](#11-bir-nechta-workspace) · [12. Mock](#12-mock-server) · [13. Hujjat](#13-hujjat-generatsiyasi) · [14. Monitor](#14-monitor-rejalashtirilgan-runlar) · [15. AI, MCP, Telegram](#15-ai-mcp-va-telegram) · [16. Proxy](#16-proxy-capture) · [17. CLI](#17-cli-apirunner-run) · [18. Yorliqlar](#18-klaviatura-yorliqlari) · [19. Xavfsizlik](#19-xavfsizlik-va-malumotlar) · [20. Muammolar](#20-muammolarni-hal-qilish)
 
 ---
 
@@ -10,7 +10,7 @@ Lokal API klient (Postman'ga o'xshash): hamma ma'lumot faqat sizning kompyuterin
 - **macOS:** `./run.command` (Finder'da ikki marta bosish) — `.venv` yaratadi, bog'liqliklarni o'rnatadi, `http://127.0.0.1:5050` ni brauzerda ochadi.
 - **Doimiy (PM2):** `pm2 start ecosystem.config.js` (nom `api-runner`). Yangilangach ilovaning pastki qatoridagi **«Qayta ishga tushirish»** tugmasi yoki `pm2 restart api-runner`.
 - **Alohida oyna (.app):** `packaging/build_macos_app.sh` — Dock ikonkali macOS ilovasi (pywebview); batafsil `packaging/README.md`.
-- **Buyruq qatori:** `pipx install .` → `apirunner` ([16-bo'lim](#16-cli-apirunner-run)).
+- **Buyruq qatori:** `pipx install .` → `apirunner` ([17-bo'lim](#17-cli-apirunner-run)).
 
 Birinchi ochilishda qisqa **tanishtiruv** chiqadi (3 qadam, «O'tkazib yuborish» mumkin). Qayta ko'rish: brauzer manzilining oxiriga `?onboarding=1` qo'shing.
 
@@ -109,14 +109,29 @@ Collection menyusi (yoki Overview) → **Mock server…**: Example'lar asosida m
 Collection/papka Overview → **«Hujjat yaratish»**: tavsiflar va Example'lardan bitta o'z-o'zidan yetarli HTML fayl. CLI: `apirunner docs collection.json -o docs.html`.
 
 ## 14. Monitor (rejalashtirilgan run'lar)
-Pastki qator → **Monitor**: collection/papka/muhit va **cron** ifoda (`*/5 * * * *` — har 5 daqiqa; `0 9 * * mon-fri` — ish kunlari 09:00). Xatoda macOS bildirishnomasi; natijalar Runner tarixida `monitor` turi bilan. «Hozir» — darhol yurgizish. Ilova (PM2) ishlab turganda ishlaydi.
+Pastki qator → **Monitor**: collection/papka/muhit va **cron** ifoda (`*/5 * * * *` — har 5 daqiqa; `0 9 * * mon-fri` — ish kunlari 09:00). Xatoda macOS bildirishnomasi; natijalar Runner tarixida `monitor` turi bilan. «Hozir» — darhol yurgizish. «HTTP 4xx/5xx javob ham xato hisoblansin» yoqilsa, test yozilmagan so'rovda ham 500 xato deb olinadi. Ilova (PM2) ishlab turganda ishlaydi; ilova yopiq bo'lsa ham ishlashi uchun fon xizmatini yoqing (15-bo'lim).
 ![Monitor](img/monitor-dialog.png)
 
-## 15. Proxy capture
+## 15. AI, MCP va Telegram
+Sozlamalar → **AI va integratsiyalar**. Hammasi sukut bo'yicha o'chiq.
+
+**AI yordamchi.** Server manzilini kiriting (Ollama `http://127.0.0.1:11434/v1`, Open WebUI `https://server/api`), «Modellarni olish» bilan modelni tanlang, «Ulanishni tekshirish»ni bosing va yoqing. Ichki sertifikatli HTTPS uchun CA fayli yo'lini bering. Keyin javob panelida **AI** tugmasi chiqadi:
+- *Test yozish* — javobga qarab `pm.test` testlari; «Tests'ga qo'shish» ularni skript oxiriga qo'yadi. Ko'rib chiqing, so'rovni qayta yuboring, ma'qul bo'lsa saqlang.
+- *Javobni tushuntirish* — xato sababi va nimani tekshirish kerakligi.
+
+Modelga so'rov va javob matni yuboriladi, tokenlar va maxfiy o'zgaruvchilar `***` bo'lib ketadi. Oddiy shaxsiy ma'lumot (ism, telefon) yashirilmaydi, shuning uchun ichki serverdan foydalaning.
+
+**Claude uchun MCP.** Claude ko'radigan collection'larni belgilang, yoqing va ko'rsatilgan `claude mcp add …` buyrug'ini terminalda bir marta bajaring (Claude Desktop uchun JSON ham bor). Keyin Claude'ga, masalan, «Shartnomalar collection'idagi so'rovlarni tekshir» deyish mumkin. Sukut bo'yicha faqat GET, HEAD, OPTIONS; boshqa metodlar alohida ruxsat bilan va faqat Xavfsizlik bo'limidagi test/dev host'larga. Javoblar Claude'ga, ya'ni Anthropic serverlariga ketadi. Har chaqiruv run tarixida `mcp` turi bilan qoladi.
+
+**Telegram.** @BotFather'da bot yarating, tokenni kiriting, botga `/start` yozing, «Chat'ni topish» bilan chatni tanlang, «Sinov xabari»ni yuborib ko'ring va yoqing. Keyin kerakli monitorda «Telegram xabari»ni belgilang. Yiqilganda bitta, tiklanganda bitta xabar keladi.
+
+**Fon xizmati (macOS).** «Ilova yopiq bo'lsa ham tekshirsin» belgisi yoki `apirunner monitor --install`. Holati: `apirunner monitor --status`, o'chirish: `--uninstall`, jurnali: `~/Library/Logs/api-runner-monitor.log`. Mac uxlab yotganda tekshiruv bo'lmaydi.
+
+## 16. Proxy capture
 Pastki qator → **Proxy**: lokal HTTP proxy ishga tushadi; ilova/brauzerni `http://127.0.0.1:<port>` proxy'ga yo'naltiring, o'tgan **HTTP** so'rovlar ro'yxatda ko'rinadi; tanlanganlarni collection'ga (javob namunasi bilan) saqlang. HTTPS faqat tunnel qilinadi (ichi ko'rinmaydi).
 ![Proxy](img/proxy-dialog.png)
 
-## 16. CLI (`apirunner run`)
+## 17. CLI (`apirunner run`)
 ```bash
 apirunner run collection.json -e dev.postman_environment.json -d data.csv -n 3 \
   --reporters cli,json,junit,html --export-dir reports --bail --delay 200
@@ -126,7 +141,7 @@ apirunner docs collection.json -o docs.html
 ```
 Xatoda **exit code 1** (CI uchun); `--fail-on-http-errors` — 4xx/5xx ham xato. CI misoli — README'da.
 
-## 17. Klaviatura yorliqlari
+## 18. Klaviatura yorliqlari
 **?** tugmasi (yoki sidebar «⋯» → Klaviatura yorliqlari) ro'yxatni ochadi:
 ![Yorliqlar](img/shortcuts-dialog.png)
 
@@ -139,19 +154,19 @@ Xatoda **exit code 1** (CI uchun); `--fail-on-http-errors` — 4xx/5xx ham xato.
 | Yorliqlar | ? |
 | Dialog/menyuni yopish | Esc |
 
-## 18. Xavfsizlik va ma'lumotlar
+## 19. Xavfsizlik va ma'lumotlar
 - Server faqat `127.0.0.1` da; har ishga tushishda tasodifiy sessiya tokeni; Host/Origin tekshiriladi ([docs/security-review.md](security-review.md)).
 - Ma'lumot `workspace/` papkasida (JSON, Postman v2.1 superseti) va `state.db` (tarix, run natijalari). **Avtomatik zaxira** (`backups/`, oxirgi 20 ta), atomik yozuv, migratsiyada rollback. Sozlamalar → Zaxira orqali tiklash.
 - Maxfiy qiymatlar (Secret, Current, token) eksport va jurnalga sukut bo'yicha chiqmaydi.
 - Hech narsa qaytarib bo'lmas tarzda o'chirilmaydi — Savat (30 kun).
 
-## 19. Muammolarni hal qilish
+## 20. Muammolarni hal qilish
 | Holat | Yechim |
 |---|---|
 | Sahifa ochilmayapti | `pm2 ls` / `./run.command`; port 5050 band bo'lsa `APIRUNNER_PORT` bilan boshqa port |
 | «Server eskirgan» chizig'i | Pastki qatordagi «Qayta ishga tushirish» |
 | Skript ishlamayapti («quickjs-ng yo'q») | `.venv/bin/pip install quickjs-ng` (yoki `pipx install ".[scripts]"`) |
-| Monitor ishlamayapti | Ilova ochiq/PM2 ishlab turishi kerak; cron ifodani tekshiring |
+| Monitor ishlamayapti | Ilova ochiq/PM2 ishlab turishi yoki fon xizmati yoqilgan bo'lishi kerak; cron ifodani tekshiring |
 | Mock porti band | Boshqa port tanlang |
 | Tasodifan o'chirdim | Sidebar «⋯» → Savat → Tiklash |
 | Eski holatga qaytish | Sozlamalar → Zaxira nusxalar → Tiklash |

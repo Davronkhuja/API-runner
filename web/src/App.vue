@@ -43,6 +43,7 @@ import ConsolePanel from './components/ConsolePanel.vue'
 import Welcome from './components/Welcome.vue'
 import Icon from './components/Icon.vue'
 import CmdK from './components/CmdK.vue'
+import { loadIntegrations } from './lib/integrations'
 import { parseCurl, applyCurlToDraft } from './lib/curl'
 import { parseDataFile, isDataFile } from './lib/datafile'
 import HistoryDrawer from './components/HistoryDrawer.vue'
@@ -146,6 +147,7 @@ onMounted(async () => {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushTreeOnUnload() })
   await Promise.all([tree.load(), ws.load(), hist.load()])
   maybeOnboard()
+  loadIntegrations().catch(() => {})                 // AI tugmasi faqat yoqilgan bo'lsa ko'rinadi; o'qilmasa o'chiq qoladi
   get('/api/instance').then((i: any) => { if (i.conflict) instanceConflict.value = i.holder ?? {} }).catch(() => {})
   const st = await get('/api/ui-state').catch(() => ({}))
   if (st.expanded) tree.expandedOverride = st.expanded

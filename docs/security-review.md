@@ -32,3 +32,16 @@ Testlar: `tests/test_security.py`, `tests/test_security_review.py`.
 
 ## Qo'shimcha (v3.0.1): Runner va yuborish himoyasi so'rovga qaraydi
 Qo'lda tekshiruvda topildi: Runner muhit turiga qarab himoyalanardi — muhitsiz holatda 67/67 so'rov (POST/PATCH/DELETE bilan) prod host'larga belgilab ochilgan. Tuzatish: sukut faqat GET/HEAD/OPTIONS; yozuvchi metod tanlansa har doim RunGuard (host'lar ro'yxati, tasdiq so'zi); host bo'yicha tasdiq (test/dev ro'yxatidan tashqari hamma host xavfli, hal qilinmagan o'zgaruvchi ham); yagona so'rov va Batch uchun ham. Testlar: `tests/e2e/test_prod_safety.py`, `web/src/lib/safety.test.ts`. Ikki nusxa bir workspace'da: sessiya qulfi (`storage/instance.py`).
+
+## Qo'shimcha (v3.1.0): AI, MCP, Telegram
+Yangi tashqi yo'llar uchta va hammasi sukut bo'yicha o'chiq.
+
+| Yo'l | Nima chiqadi | Himoya |
+|---|---|---|
+| AI server | Bitta so'rov va javob matni (chegaralangan hajm) | Ichki tarmoqdan tashqariga alohida ruxsat (manzil o'zgarsa bekor bo'ladi); maxfiy qiymatlar yashiriladi; model bergan kod o'zi ishga tushmaydi, HTML escape qilinadi |
+| MCP (Claude) | Tanlangan collection'lar ta'rifi va so'rov javoblari | Collection ro'yxati bo'sh boshlanadi; faqat o'qish metodlari; yozish faqat test/dev host'ga; `pm.sendRequest` ham shu qoidada; so'rov boshqa host'ga burilmaydi; o'zgaruvchilar doimiy saqlanmaydi; har chaqiruv tarixda |
+| Telegram | Monitor nomi, yiqilgan so'rov va testlar nomi, status | Header, token va javob matni qo'shilmaydi; bot tokeni xato matnlarida yashiriladi |
+
+Kalit va tokenlar `workspace/integrations.json` da ochiq matnda, ruxsati 0600; API faqat bor-yo'qligini qaytaradi, workspace zip'ga kirmaydi.
+
+**Qolgan xavflar:** yashirish ma'lum maxfiy qiymatlar va tanish naqshlarga tayanadi — javobdagi shaxsiy ma'lumot (ism, telefon, PINFL) yashirilmaydi; GET so'rovi ham ba'zi serverlarda holatni o'zgartirishi mumkin, bunday collection'ni MCP uchun belgilamang. Testlar: `tests/test_integrations.py`, `tests/test_mcp.py`, `tests/e2e/test_integrations_ui.py`.

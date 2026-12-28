@@ -41,7 +41,7 @@ def page(request, world, browser):
 SCENES = ["welcome", "editor-empty", "editor-simple-response", "heavy-params", "heavy-headers", "heavy-auth", "heavy-body", "heavy-scripts", "heavy-settings", "heavy-batch",
           "body-graphql", "body-formdata", "resp-400", "resp-headers-tab", "resp-cookies-tab", "resp-tests-tab", "dlg-code-long", "dlg-saveas", "dlg-move", "dlg-confirm",
           "env-tab", "env-eye", "folder-overview-80", "history-drawer", "sidebar-history", "settings", "tree-examples", "example-tab", "docs-panel", "docs-panel-edit", "trash-dialog", "find-replace", "setvar-dialog", "var-autocomplete-url", "var-autocomplete-kv", "send-menu", "auth-jwt-rs", "auth-hawk", "auth-ntlm", "ws-session", "ws-settings", "sse-session", "graphql-explorer", "import-openapi", "import-multi", "import-warnings", "import-conflict", "import-error", "export-dialog", "wsexport-dialog", "settings-io", "server-stale", "server-stale-hint", "new-build", "restarting", "runner", "runner-results", "runner-compare", "runner-export-menu", "cookies", "console", "cmdk", "tabs-30", "long-name-request",
-          "layout-side", "layout-dense", "dlg-import", "dlg-nameclean", "mock-dialog", "ws-menu", "monitor-dialog", "monitor-form", "proxy-dialog", "shortcuts-dialog", "onboarding", "sidebar-more"]
+          "layout-side", "layout-dense", "dlg-import", "dlg-nameclean", "mock-dialog", "ws-menu", "monitor-dialog", "monitor-form", "proxy-dialog", "shortcuts-dialog", "onboarding", "sidebar-more", "settings-integrations", "ai-tests", "ai-explain"]
 
 
 def go(page, name):
@@ -59,7 +59,7 @@ def EXTRA(page):
     return {"dlg-import": imp, "dlg-nameclean": clean}
 
 
-@pytest.mark.parametrize("name", ["dlg-code-long", "dlg-saveas", "dlg-move", "dlg-confirm", "dlg-import", "dlg-nameclean", "dlg-runguard", "runner-compare", "import-multi", "import-conflict", "export-dialog", "wsexport-dialog", "trash-dialog", "find-replace", "setvar-dialog", "mock-dialog", "monitor-dialog", "monitor-form", "proxy-dialog", "shortcuts-dialog", "onboarding"])
+@pytest.mark.parametrize("name", ["dlg-code-long", "dlg-saveas", "dlg-move", "dlg-confirm", "dlg-import", "dlg-nameclean", "dlg-runguard", "runner-compare", "import-multi", "import-conflict", "export-dialog", "wsexport-dialog", "trash-dialog", "find-replace", "setvar-dialog", "mock-dialog", "monitor-dialog", "monitor-form", "proxy-dialog", "shortcuts-dialog", "onboarding", "ai-tests", "ai-explain"])
 def test_dialogs_never_exceed_the_viewport_and_keep_header_and_footer_visible(page, name):
     go(page, name)
     vw, vh = page.viewport_size["width"], page.viewport_size["height"]
@@ -111,7 +111,7 @@ def test_tab_overflow_scrolls_and_active_tab_stays_visible(page):
     assert act["x"] >= box["x"] - 1 and act["x"] + act["width"] <= box["x"] + box["width"] + 1
 
 
-@pytest.mark.parametrize("name", ["welcome", "editor-simple-response", "heavy-headers", "heavy-body", "heavy-scripts", "resp-400", "dlg-code-long", "dlg-saveas", "dlg-import", "env-tab", "folder-overview-80", "settings", "runner", "history-drawer", "console", "cmdk", "layout-side"])
+@pytest.mark.parametrize("name", ["welcome", "editor-simple-response", "heavy-headers", "heavy-body", "heavy-scripts", "resp-400", "dlg-code-long", "dlg-saveas", "dlg-import", "env-tab", "folder-overview-80", "settings", "runner", "history-drawer", "console", "cmdk", "layout-side", "settings-integrations", "monitor-form", "ai-tests", "ai-explain"])
 def test_axe_has_no_serious_or_critical_violations(page, name):
     go(page, name)
     page.add_script_tag(path=str(AXE))

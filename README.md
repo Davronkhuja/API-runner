@@ -79,6 +79,12 @@ Node.js kerak emas — frontend build natijasi (`apirunner/static/app/`) repoga 
 2. Kerak bo'lsa **Params**, **Headers**, **Auth** yoki **Body** tablarini to'ldiring
 3. **▶ RUN** tugmasini bosing
 
+### AI, MCP va fon monitori (v3.1.0)
+Hammasi sukut bo'yicha o'chiq; yoqish: Sozlamalar → «AI va integratsiyalar». To'liq tavsif: [qo'llanma, 15-bo'lim](docs/user-guide.md#15-ai-mcp-va-telegram).
+- **AI yordamchi:** lokal LLM (vLLM, Ollama, LM Studio, Open WebUI) javobdan test yozadi, xatoni tushuntiradi.
+- **MCP server:** `apirunner mcp` — Claude tanlangan collection'lardagi so'rovlarni ishga tushiradi (sukut: faqat GET/HEAD/OPTIONS).
+- **Fon monitori:** `apirunner monitor --install | --status | --uninstall` (macOS); xato va tiklanish haqida Telegram xabari.
+
 ### Bosqich 8 (v3.0.0): sayqal va sifat
 - **To'liq o'zbekcha qo'llanma:** [docs/user-guide.md](docs/user-guide.md) (skrinshotlar bilan).
 - **Klaviatura yorliqlari:** `?` tugmasi; birinchi ishga tushirishda qisqa tanishtiruv.
@@ -117,7 +123,7 @@ jobs:
 - **Mock server:** collection menyusi → «Mock server…» — Example'lar asosida metod + yo'l (`:id`) + ixtiyoriy query/header bo'yicha javob; port va kechikish; so'rovlar jurnali.
 - **Hujjat:** Folder/Collection Overview → «Hujjat yaratish» — tavsiflar va Example'lardan bitta HTML fayl.
 - **Workspace'lar:** header'dagi nom → almashtirish, yangi workspace, nomlash, o'chirish (Savatga). Har biri alohida papka.
-- **Monitor:** status-bardagi «Monitor» → cron (`*/5 * * * *`, `0 9 * * mon-fri`), xatoda macOS bildirishnomasi; natijalar Run tarixida (`monitor`). Ilova (PM2) ishlab turganda ishlaydi.
+- **Monitor:** status-bardagi «Monitor» → cron (`*/5 * * * *`, `0 9 * * mon-fri`), xatoda macOS bildirishnomasi; natijalar Run tarixida (`monitor`). Ilova (PM2) ishlab turganda yoki fon xizmati yoqilganda ishlaydi (v3.1.0).
 - **Proxy capture:** status-bardagi «Proxy» → lokal proxy; ilovangizni `http://127.0.0.1:<port>` proxy'ga yo'naltiring, ushlangan HTTP so'rovlarni collection'ga saqlang (HTTPS — faqat tunnel).
 
 ### Boshqa protokollar (v2.8.0)

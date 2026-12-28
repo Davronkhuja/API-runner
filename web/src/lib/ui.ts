@@ -16,6 +16,8 @@ export const trashOpen = ref(false)
 export const monitorOpen = ref(false)
 export const proxyOpen = ref(false)
 export const shortcutsOpen = ref(false)
+/** Sozlamalar tabi ochilganda (yoki ochiq bo'lsa darhol) shu bo'limga o'tiladi. */
+export const settingsSection = ref('')
 
 export const toast = ref<{ msg: string; kind: string; action?: { label: string; run: () => void } } | null>(null)
 let tt: ReturnType<typeof setTimeout>

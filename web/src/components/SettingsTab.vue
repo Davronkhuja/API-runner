@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { get, post, put } from '../api/client'
-import { askConfirm, fmtBytes, importOpen, showToast, wsExportOpen } from '../lib/ui'
+import { settingsSection, askConfirm, fmtBytes, importOpen, showToast, wsExportOpen } from '../lib/ui'
 import { downloadFrom } from '../lib/exporter'
 import { useWorkspace } from '../stores/workspace'
 import { useTree } from '../stores/tree'
 import { sessionSkipHosts } from '../lib/envkind'
 import SettingsForm from './SettingsForm.vue'
+import IntegrationsSettings from './IntegrationsSettings.vue'
 import { dense, layout } from '../lib/view'
 import Icon from './Icon.vue'
 import StateBlock from './StateBlock.vue'
@@ -93,10 +94,11 @@ const gsSaved = ref(false)
 let gsTimer: ReturnType<typeof setTimeout> | undefined
 async function saveGlobal() { try { await ws.saveSettings(gs.value); gsDirty.value = false; gsSaved.value = true } catch (e: any) { showToast(e.message, 'error') } }
 function queueGlobal() { gsDirty.value = true; gsSaved.value = false; clearTimeout(gsTimer); gsTimer = setTimeout(saveGlobal, 500) }
-const NAV = [['s-view', "Ko'rinish"], ['s-request', "So'rov"], ['s-safety', 'Xavfsizlik'], ['s-workspace', 'Workspace papkasi'], ['s-scripts', 'Skriptlar'], ['s-files', 'Fayllar'], ['s-data', "Ma'lumotlar"], ['s-io', 'Import / Eksport'], ['s-backups', 'Zaxiralar']] as const
+const NAV = [['s-view', "Ko'rinish"], ['s-request', "So'rov"], ['s-safety', 'Xavfsizlik'], ['s-workspace', 'Workspace papkasi'], ['s-scripts', 'Skriptlar'], ['s-integrations', 'AI va integratsiyalar'], ['s-files', 'Fayllar'], ['s-data', "Ma'lumotlar"], ['s-io', 'Import / Eksport'], ['s-backups', 'Zaxiralar']] as const
 const sec = ref<string>('s-view'), mainEl = ref<HTMLElement>()
-function go(id: string) { sec.value = id; mainEl.value?.querySelector('#' + id)?.scrollIntoView({ block: 'start', behavior: 'smooth' }) }
+function go(id: string) { sec.value = id === 's-telegram' ? 's-integrations' : id; mainEl.value?.querySelector('#' + id)?.scrollIntoView({ block: 'start', behavior: 'smooth' }) }
 onMounted(load)
+watch(settingsSection, async id => { if (!id) return; await nextTick(); go(id); settingsSection.value = '' }, { immediate: true, flush: 'post' })
 </script>
 
 <template>
@@ -161,6 +163,7 @@ onMounted(load)
     </tbody></table>
     <p class="muted" style="font-size:var(--fs-sm)">Chegaradan oshgan skript to'xtatiladi, xato Testlar tabida va Console'da ko'rinadi; so'rov baribir yuboriladi. Sukut: {{ ws.scripts.defaults.timeout_ms }} ms · {{ ws.scripts.defaults.memory_mb }} MB · {{ ws.scripts.defaults.max_requests }} so'rov.</p>
     <p style="display:flex;gap:10px;align-items:center"><button data-testid="script-limits-reset" @click="resetLimits">Sukutga qaytarish</button><span class="saved-note" role="status" data-testid="limits-saved"><template v-if="limDirty">Saqlanmoqda…</template><template v-else-if="limSaved">✓ Saqlandi</template><template v-else>Avtomatik saqlanadi</template></span></p>
+    <IntegrationsSettings />
     <h4 id="s-files">Fayllar</h4>
     <p class="muted">So'rovlarga biriktirilgan fayllar workspace ichida (<code>workspace/files</code>) saqlanadi — saqlangan so'rov keyin ham ishlaydi. Hech narsa havola qilmayotgan fayllarni shu yerda tozalash mumkin (yangi yuklanganlar 1 soat tegilmaydi).</p>
     <p data-testid="files-usage" v-if="fstat">Jami: <b data-testid="files-count">{{ fstat.count }}</b> ta, {{ fmtBytes(fstat.size) }} · ishlatilmayotgani: <b data-testid="files-unused">{{ fstat.unused_count }}</b> ta ({{ fmtBytes(fstat.unused_size) }})

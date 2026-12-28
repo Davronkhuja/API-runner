@@ -2,6 +2,19 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/). Versiyalash: SemVer (bosqich tugashi = MINOR, bosqich ichidagi funksiya/tuzatish = PATCH). Yagona manba: `apirunner/__init__.py`.
 
+## [3.1.0] — 2026-12-28 — AI yordamchi, Claude uchun MCP server, fon monitori va Telegram
+Uchala imkoniyat **sukut bo'yicha o'chiq**: siz yoqmaguningizcha hech qayerga ulanmaydi. Sozlash: Sozlamalar → «AI va integratsiyalar».
+### Added
+- **AI yordamchi:** javob panelidagi «AI» tugmasi (faqat yoqilganda ko'rinadi) javobdan `pm.test` testlari yozadi yoki javob va xatoni tushuntiradi. OpenAI bilan mos har qanday lokal server: vLLM, Ollama, LM Studio, Open WebUI (ichki CA sertifikati bilan ham). Taklif qilingan kod avval ko'rsatiladi, sintaksisi tekshiriladi va faqat tugma bosilsa Tests oxiriga qo'shiladi; o'zi ishga tushmaydi va saqlanmaydi. Ichki tarmoqdan tashqaridagi manzil alohida ruxsat so'raydi.
+- **MCP server** (`apirunner mcp`): Claude Code va Claude Desktop saqlangan so'rovlarni ko'radi va ishga tushiradi. Faqat tanlangan collection'lar; faqat GET/HEAD/OPTIONS, boshqa metodlar alohida ruxsat bilan va faqat test/dev host'larga; so'rovni boshqa serverga burib bo'lmaydi; har chaqiruv tarixga `mcp` turi bilan yoziladi. MCP 2026-07-28 va undan oldingi versiyalar.
+- **Fon monitori** (`apirunner monitor`, macOS'da `--install`): monitorlar ilova yopiq bo'lsa ham ishlaydi. Ilova va fon xizmati birga ochiq bo'lsa ham har tekshiruv bir marta yuriladi.
+- **Telegram xabarlari:** monitor yiqilganda bitta, tiklanganda bitta xabar; yuborilmasa keyingi yurishda qayta uriniladi va sababi Monitor oynasida ko'rinadi. Har monitorda alohida belgilanadi.
+- Monitorda **«HTTP 4xx/5xx javob ham xato»** belgisi: yangi monitorlarda yoqilgan, eskilari avvalgidek ishlaydi.
+### Changed
+- Run tarixi chegarasi har tur uchun alohida: tez-tez ishlaydigan monitor Runner natijalarini siqib chiqarmaydi.
+### Security
+- AI va MCP'ga ketadigan matnda tokenlar, parollar, maxfiy o'zgaruvchilar `***` bilan yashiriladi. Kalitlar `workspace/integrations.json` da (faqat egasi o'qiydi, 0600), API javobida va workspace zip eksportida chiqmaydi. Batafsil: `docs/security-review.md`, `docs/adr/0012-ai-mcp-background-monitor.md`.
+
 ## [3.0.3] — 2026-12-25 — Fix: qo'lda yozilgan Authorization header va Basic Auth
 ### Fixed
 - **Authorization ikki marta yuborilardi:** Headers'da `authorization` (kichik harf bilan) va Auth tabi birga bo'lsa, so'rovga ikkala sarlavha ketardi. Endi header nomlari katta-kichik harf farqsiz solishtiriladi va **qo'lda yozilgan header ustun** (Postman kabi): Auth bu holda yuborilmaydi.

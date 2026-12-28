@@ -100,7 +100,7 @@ def test_import_localstorage_tolerates_garbage(client):
 def test_version_endpoint_matches_package(client):
     import apirunner
     assert client.get("/api/version").get_json()["version"] == apirunner.__version__
-    assert apirunner.__version__ == "3.0.3"
+    assert apirunner.__version__ == "3.1.0"
 
 
 def test_meta_normalizes_safety_and_auth_offers(client):

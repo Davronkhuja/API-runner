@@ -412,3 +412,37 @@ def test_37_sidebar_more_menu(vp):
     T(vp, "sb-more").click()
     expect(T(vp, "sb-more-menu")).to_be_visible()
     snap(vp, "37-sidebar-more")
+
+
+INTEGRATIONS = {"ai": {"enabled": True, "base_url": "http://127.0.0.1:8000/v1", "model": "qwen3", "ca_file": "", "allow_external": False, "has_api_key": True, "external": False},
+                "mcp": {"enabled": True, "collections": [], "allow_writes": False}, "telegram": {"enabled": True, "chat_id": "123456789", "has_bot_token": True},
+                "mcp_setup": {"command": "claude mcp add --scope user --transport stdio api-runner -- python -m apirunner.cli mcp", "json": "{\n  \"mcpServers\": {}\n}"}}
+
+
+def with_integrations(vp, app):
+    vp.route("**/api/integrations", lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(INTEGRATIONS)))
+    vp.route("**/api/monitor-service", lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps({"supported": True, "installed": True, "current": True, "holder": {"mode": "background"}})))
+    vp.goto(app.url)
+    vp.wait_for_selector("[data-testid=app]")
+    vp.add_style_tag(content=HIDE)
+
+
+def test_38_settings_integrations(vp, app):
+    with_integrations(vp, app)
+    T(vp, "settings-btn").click()
+    expect(T(vp, "svc-holder")).to_be_attached()
+    vp.add_style_tag(content=".settings-layout,.settings-main{scroll-behavior:auto!important}")
+    T(vp, "int-ai").evaluate("e => e.scrollIntoView({block: 'start', behavior: 'instant'})")
+    snap(vp, "38-settings-integrations")
+    T(vp, "svc").evaluate("e => e.scrollIntoView({block: 'end', behavior: 'instant'})")
+    snap(vp, "38-settings-integrations-telegram")
+
+
+def test_39_ai_dialog(vp, app):
+    with_integrations(vp, app)
+    vp.route("**/api/ai/ask", lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps({"code": "pm.test('Status 200', () => {\n  pm.response.to.have.status(200)\n})", "problem": None})))
+    open_req(vp, "contracts")
+    T(vp, "send").click()
+    T(vp, "ai-open").click()
+    expect(T(vp, "ai-code")).to_be_visible()
+    snap(vp, "39-ai-dialog")
