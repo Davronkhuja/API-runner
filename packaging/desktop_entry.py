@@ -11,4 +11,7 @@ if __name__ == "__main__":
         stop()
         print("selftest OK", len(body))
         sys.exit(0 if b"API Runner" in body or b"<html" in body.lower() else 1)
+    if sys.argv[1:2] and sys.argv[1] in ("mcp", "monitor", "run"):               # oynasiz rejimlar: Claude (MCP) va fon monitori paketning o'zini shunday chaqiradi
+        from apirunner import cli
+        sys.exit(cli.main(sys.argv[1:]))
     sys.exit(desktop.main())

@@ -21,7 +21,7 @@ class RunStore:
                     cur = c.execute("INSERT INTO runs(scope, scope_name, number, kind, started, env_name, iterations, config) VALUES (?,?,?,?,?,?,?,?)",
                                     (scope, scope_name, n, kind, time.time(), env_name, iterations, json.dumps(config, ensure_ascii=False)))
                     rid = cur.lastrowid
-                    ids = [r[0] for r in c.execute("SELECT id FROM runs ORDER BY id DESC LIMIT -1 OFFSET ?", (RUN_KEEP,))]
+                    ids = [r[0] for r in c.execute("SELECT id FROM runs WHERE kind=? ORDER BY id DESC LIMIT -1 OFFSET ?", (kind, RUN_KEEP))]      # chegara tur bo'yicha: tez-tez ishlaydigan monitor Runner tarixini siqib chiqarmasin
                     for old in ids:
                         c.execute("DELETE FROM run_results WHERE run_id=?", (old,))
                         c.execute("DELETE FROM runs WHERE id=?", (old,))

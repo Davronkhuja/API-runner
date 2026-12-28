@@ -25,6 +25,18 @@ class Services:
     cookies: object = None               # CookieStore | None
     allowed_file_roots: tuple = ()
     allowed_files: frozenset = frozenset()
+    guard: object = None                 # callable(method, url) -> xato matni | None: har so'rovdan (pm.sendRequest ham) oldin; MCP server cheklovlari
+    persist_vars: bool = True            # False: skript o'zgartirgan o'zgaruvchilar workspace'ga yozilmaydi
+
+
+def _execute(spec, ctx, services):
+    """`engine.execute`, oldidan `services.guard` tekshiruvi bilan (o'zgaruvchilar yechilgan manzil bo'yicha)."""
+    if services.guard:
+        url = replace_variables(spec.get("url", ""), ctx.variables)
+        why = services.guard((spec.get("method") or "GET").upper(), url)
+        if why:
+            return {"status": "ERROR", "time": 0.0, "size": 0, "url": url, "response": why, "resp_headers": {}, "error": True, "retries": 0, "timing": None, "http_version": None, "error_code": "blocked"}
+    return execute(spec, ctx)
 
 
 def _phrase(code):
@@ -280,7 +292,7 @@ class EngineHost:
 
     def send(self, req):
         ctx = ExecContext(variables=self.vars, cookies=self.sv.cookies, allowed_file_roots=self.sv.allowed_file_roots, allowed_files=self.sv.allowed_files, keep_text=True)
-        r = execute(postman_request_to_spec(req, self.settings), ctx)
+        r = _execute(postman_request_to_spec(req, self.settings), ctx, self.sv)
         if r["status"] == "ERROR":
             return {"error": {"message": str(r["response"])}}
         return {"response": response_view(r)}
@@ -335,9 +347,9 @@ def run_item(spec, services, scripts=None, ref=None, row=None, info=None, ctx_kw
             pass
     plain_vars.update({k: _s(v) for k, v in (row or {}).items()})                                # data qatori o'zgaruvchi sifatida
     if not (pre or post):
-        return execute(spec, make_ctx(plain_vars))
+        return _execute(spec, make_ctx(plain_vars), services)
     if not scripting.available():
-        r = execute(spec, make_ctx(plain_vars))
+        r = _execute(spec, make_ctx(plain_vars), services)
         r["scripts"] = {"available": False, "message": "Skriptlar o'chiq: quickjs-ng o'rnatilmagan", "install": scripting.INSTALL_HINT, "tests": [], "console": [], "errors": []}
         return r
 
@@ -360,7 +372,7 @@ def run_item(spec, services, scripts=None, ref=None, row=None, info=None, ctx_kw
     result = None
     if not skipped:
         variables = {**(spec.get("env_vars") or {}), **merged(mid["scopes"])}
-        result = execute(spec2, make_ctx(variables, keep_text=True))
+        result = _execute(spec2, make_ctx(variables, keep_text=True), services)
         if result["status"] != "ERROR" and post:
             jar = []
             session.set_event("test")
@@ -371,7 +383,7 @@ def run_item(spec, services, scripts=None, ref=None, row=None, info=None, ctx_kw
     report = session.collect()
     written = []
     try:
-        written = persist(ws, ref, env_id, before, report.scopes, report.changed)
+        written = persist(ws, ref, env_id, before, report.scopes, report.changed) if services.persist_vars else []
     except Exception as exc:        # noqa: BLE001 — saqlash xatosi so'rov natijasini yo'qotmasin
         report.errors.append({"name": "PersistError", "message": "O'zgaruvchilarni saqlab bo'lmadi: %s" % exc, "stack": "", "line": None, "origin": {"kind": "persist", "scope": "", "name": "", "id": ""}})
     if result is None:

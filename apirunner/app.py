@@ -5,7 +5,7 @@ import webbrowser
 
 from flask import Flask, Response, request, send_from_directory
 
-from .api import admin_api, importexport_api, desktop_api, monitors_api, protocols_api, proxy_api, workspaces_api, legacy, oauth, runs_api, security, workspace_api
+from .api import admin_api, importexport_api, integrations_api, desktop_api, monitors_api, protocols_api, proxy_api, workspaces_api, legacy, oauth, runs_api, security, workspace_api
 from .core.jobs import JobManager
 from .proxy import ProxyManager
 from .storage.instance import InstanceLock
@@ -85,6 +85,7 @@ def create_app(workspace_dir=None, saved_file=None, upload_dir=None, session_tok
     app.register_blueprint(protocols_api.bp)
     app.register_blueprint(workspaces_api.bp)
     app.register_blueprint(monitors_api.bp)
+    app.register_blueprint(integrations_api.bp)
     app.register_blueprint(desktop_api.bp)
     app.register_blueprint(proxy_api.bp)
     app.register_blueprint(oauth.bp)
