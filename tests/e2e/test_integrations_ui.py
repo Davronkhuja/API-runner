@@ -1,10 +1,11 @@
 """AI va integratsiyalar UI: sukut bo'yicha o'chiq, sozlash oqimi, AI testlari o'zi ishga tushmaydi va saqlanmaydi, MCP va monitor maydonlari."""
 import json
+import subprocess
 
 import pytest
 from playwright.sync_api import expect
 
-from apirunner import telegram
+from apirunner import launch_agent, telegram
 from tests.servers import IntegrationsFake
 
 T = lambda p, t: p.locator(f"[data-testid={t}]")  # noqa: E731
@@ -152,7 +153,23 @@ def test_telegram_setup_and_monitor_alert(ui, fake, app):
     expect(T(ui, "mon-tg-error")).to_contain_text("/start yuboring", timeout=15000)         # yuborilmagan xabar jim yo'qolmaydi
 
 
-def test_background_service_is_explained_where_unsupported(ui):
+def test_background_service_is_explained_where_unsupported(app, ui, monkeypatch):
+    monkeypatch.setattr(launch_agent, "supported", lambda: False)                  # natija test yurgan tizimga bog'liq bo'lmasin
     open_settings(ui)
     expect(T(ui, "svc-enabled")).to_be_disabled()
     expect(T(ui, "svc-unsupported")).to_contain_text("macOS")
+
+
+def test_background_service_can_be_switched_where_supported(app, ui, monkeypatch, tmp_path):
+    monkeypatch.setattr(launch_agent, "supported", lambda: True)
+    monkeypatch.setattr(launch_agent, "AGENTS_DIR", str(tmp_path / "agents"))       # haqiqiy LaunchAgents'ga tegilmaydi
+    monkeypatch.setattr(launch_agent, "LOG_FILE", str(tmp_path / "logs" / "monitor.log"))
+    monkeypatch.setattr(launch_agent, "_launchctl", lambda *a: subprocess.CompletedProcess(a, 0, "", ""))
+    open_settings(ui)
+    expect(T(ui, "svc-unsupported")).to_have_count(0)
+    T(ui, "svc-enabled").click()
+    expect(T(ui, "svc")).to_contain_text("Fon xizmati yoqildi")
+    assert (tmp_path / "agents" / "uz.apirunner.monitor.plist").exists()
+    T(ui, "svc-enabled").click()
+    expect(T(ui, "svc")).to_contain_text("Fon xizmati o'chirildi")
+    assert not (tmp_path / "agents" / "uz.apirunner.monitor.plist").exists()
